@@ -370,6 +370,7 @@ class Pipeline:
     # ------------------------------------------------------------------ верификация
 
     async def verify(self, doc: Document, findings: list[Finding]) -> tuple[list[Finding], list[Finding]]:
+        findings = _premerge(findings)
         for i, f in enumerate(findings, 1):
             f.fid = f"T{i:03d}"
         rejected: list[Finding] = []
@@ -377,7 +378,7 @@ class Pipeline:
 
         if self.llm and findings:
             decisions = {}
-            chunks = [findings[i : i + 70] for i in range(0, len(findings), 70)]
+            chunks = [findings[i : i + 220] for i in range(0, len(findings), 220)]  # один вызов — видны все дубли
             try:
                 outs = await asyncio.gather(
                     *(
@@ -415,14 +416,7 @@ class Pipeline:
                     kept.append(f)  # цель слияния отклонена — сохраняем исходную находку
                     kept_ids.add(f.fid)
                     continue
-                for q in f.quotes:
-                    if all(normalize(q.text) != normalize(x.text) for x in target.quotes):
-                        target.quotes.append(q)
-                for r in f.rids:
-                    if r not in target.rids:
-                        target.rids.append(r)
-                if SEVERITY_ORDER[f.severity] < SEVERITY_ORDER[target.severity]:
-                    target.severity = f.severity
+                _absorb(target, f)
                 if f.origin == "rules" or target.origin == "rules":
                     target.verifier_note = (target.verifier_note + " Подтверждено правилом линтера.").strip()
         else:
@@ -529,6 +523,50 @@ def _loc_from_blocks(doc: Document, blocks: list[Block]) -> Location:
         page=doc.page_of(ls),
         section=blocks[0].section_path,
     )
+
+
+def _overlap(a: Finding, b: Finding) -> bool:
+    for qa in a.quotes:
+        for qb in b.quotes:
+            la, lb = qa.location, qb.location
+            if la and lb and la.line_start <= lb.line_end and lb.line_start <= la.line_end:
+                return True
+    return False
+
+
+def _absorb(target: Finding, f: Finding) -> None:
+    for q in f.quotes:
+        if all(normalize(q.text) != normalize(x.text) for x in target.quotes):
+            target.quotes.append(q)
+    for r in f.rids:
+        if r not in target.rids:
+            target.rids.append(r)
+    if SEVERITY_ORDER[f.severity] < SEVERITY_ORDER[target.severity]:
+        target.severity = f.severity
+
+
+def _premerge(findings: list[Finding]) -> list[Finding]:
+    """Детерминированное слияние очевидных дублей до рецензента: тот же критерий, пересекающиеся цитаты
+    и близкие заголовки (или находка линтера, повторяющая находку LLM в том же месте)."""
+    from rapidfuzz import fuzz
+
+    out: list[Finding] = []
+    for f in sorted(findings, key=lambda x: (x.origin == "rules", SEVERITY_ORDER[x.severity], -len(x.problem))):
+        dup = None
+        for g in out:
+            if f.criterion != g.criterion or not _overlap(f, g):
+                continue
+            sim = fuzz.token_set_ratio(normalize(f.title), normalize(g.title))
+            if sim >= 72 or (f.origin == "rules" and g.origin == "llm" and sim >= 50):
+                dup = g
+                break
+        if dup:
+            _absorb(dup, f)
+            if f.origin == "rules" and "правилом линтера" not in dup.verifier_note:
+                dup.verifier_note = (dup.verifier_note + " Подтверждено правилом линтера.").strip()
+        else:
+            out.append(f)
+    return out
 
 
 def _dedupe(findings: list[Finding]) -> list[Finding]:
