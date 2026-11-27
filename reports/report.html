@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specula — отчёт: Уведомление о расходах по карте</title>
+<style>
+  :root {
+    --ink: #14202e; --muted: #5b6b7d; --line: #e3e8ef; --bg: #f6f8fb; --card: #ffffff;
+    --navy: #0f2a47; --accent: #e0902a; --crit: #c62828; --major: #d9822b; --minor: #b59a10; --ok: #2e7d32;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 14px; }
+  body { margin: 0; font-family: "Inter", "Segoe UI", "Helvetica Neue", "DejaVu Sans", Arial, sans-serif;
+         color: var(--ink); background: var(--bg); line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 28px 64px; }
+  header.hero { background: var(--navy); color: #fff; border-radius: 14px; padding: 28px 32px; }
+  .brand { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; opacity: .75; }
+  .brand b { color: var(--accent); }
+  h1 { font-size: 26px; margin: 6px 0 14px; line-height: 1.25; }
+  .verdicts { display: flex; gap: 12px; flex-wrap: wrap; }
+  .pill { border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 13px; background: rgba(255,255,255,.12); }
+  .pill.no { background: #fdecea; color: var(--crit); }
+  .pill.conditional { background: #fff4e5; color: #9a5b00; }
+  .pill.yes { background: #e8f5e9; color: var(--ok); }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 18px 0 0; }
+  .kpi { background: rgba(255,255,255,.08); border-radius: 10px; padding: 12px 14px; }
+  .kpi .n { font-size: 24px; font-weight: 700; }
+  .kpi .l { font-size: 12px; opacity: .8; }
+  nav.toc { margin: 22px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  nav.toc a { text-decoration: none; color: var(--navy); background: var(--card); border: 1px solid var(--line);
+              border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 26px; margin: 18px 0; }
+  h2 { font-size: 20px; margin: 0 0 14px; color: var(--navy); }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 8px 0 14px; table-layout: fixed; }
+  td, th { overflow-wrap: anywhere; word-break: break-word; }
+  table.slice col.id { width: 9%; } table.slice col.doc { width: 12%; } table.slice col.loc { width: 9%; }
+  table.slice col.kind { width: 11%; } table.slice col.st { width: 27%; } table.slice col.q { width: 32%; }
+  table.matrix th, table.matrix td { padding: 4px 3px; } table.matrix col.req { width: 15%; } table.matrix col.f { width: 22%; }
+  table.kv th { width: 26%; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; color: #34465a; }
+  td.c, th.c { text-align: center; }
+  .mono { font-family: "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; }
+  .badge.critical { background: var(--crit); } .badge.major { background: var(--major); } .badge.minor { background: var(--minor); }
+  .st-ok { color: var(--ok); font-weight: 700; } .st-issue { color: var(--crit); font-weight: 700; } .st-na { color: #9aa7b5; }
+  .req { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 16px; page-break-inside: avoid; }
+  .req h3 { margin-top: 0; }
+  blockquote { margin: 6px 0 10px; padding: 8px 12px; background: #f7f9fc; border-left: 3px solid var(--accent); border-radius: 4px; }
+  .chars { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  .chip { border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; font-size: 12px; }
+  .chip.issue { border-color: #f3b7b7; background: #fdecea; } .chip.ok { background: #f1f8f1; border-color: #cfe7cf; }
+  .finding { border: 1px solid var(--line); border-left: 4px solid var(--minor); border-radius: 8px; padding: 10px 14px; margin: 10px 0; page-break-inside: avoid; }
+  .finding.critical { border-left-color: var(--crit); } .finding.major { border-left-color: var(--major); }
+  .finding .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .finding .fid { font-weight: 700; } .finding .title { font-weight: 600; }
+  .finding .meta { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+  .finding dl { margin: 0; display: grid; grid-template-columns: 120px 1fr; gap: 4px 10px; font-size: 13px; }
+  .finding dt { color: var(--muted); } .finding dd { margin: 0; }
+  .q { font-style: italic; }
+  .verdict-box { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .verdict-box div { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  ol.prio li { margin: 6px 0; }
+  pre.src { background: #0f1720; color: #d7e0ea; padding: 14px; border-radius: 10px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 24px; }
+  @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } .verdict-box { grid-template-columns: 1fr; } }
+  @page { size: A4; margin: 14mm 12mm; }
+  @media print { html { font-size: 10.5px; } table { font-size: 9.5px; } body { background: #fff; } .wrap { padding: 0; max-width: none; } nav.toc { display: none; }
+                 section { border: none; padding: 0; } header.hero { border-radius: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="brand"><b>Specula</b> · статическая проверка требований · ISO/IEC/IEEE 29148 · IEEE 830</div>
+    <h1>Уведомление о расходах по карте</h1>
+    <div class="verdicts">
+      <span class="pill no">Разработка: Нет</span>
+      <span class="pill no">Тестирование: Нет</span>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="n">47</div><div class="l">требований</div></div>
+      <div class="kpi"><div class="n">21</div><div class="l">нарушений</div></div>
+      <div class="kpi"><div class="n">1</div><div class="l">критичных</div></div>
+      <div class="kpi"><div class="n">13</div><div class="l">существенных</div></div>
+      <div class="kpi"><div class="n">7</div><div class="l">незначительных</div></div>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <a href="#passport">1. Паспорт</a><a href="#slicing">2. Нарезка</a><a href="#each">3. Каждое требование</a>
+    <a href="#set">4. Набор</a><a href="#summary">5. Сводка</a><a href="#verdict">6. Итог</a><a href="#appendix">Приложения</a>
+  </nav>
+
+  <section id="passport">
+    <h2>1. Паспорт прогона</h2>
+    <table class="kv">
+      <tr><th>Документ</th><td>Уведомление о расходах по карте</td></tr>
+      <tr><th>Входной файл</th><td class="mono">requirements.md (MD), SHA-256 e7dae55e5453a250…</td></tr>
+      <tr><th>Дата и время прогона</th><td>2026-11-27T12:27:29-07:00 — 2026-11-27T12:27:29-07:00 (0.1 с)</td></tr>
+      <tr><th>Режим</th><td>офлайн: только детерминированные правила (без LLM)</td></tr>
+      <tr><th>Провайдер LLM</th><td>нет (офлайн-режим)</td></tr>
+<tr><th>Модель: Все этапы</th><td class="mono">детерминированные правила (LLM не использовалась)</td></tr>      <tr><th>Версия агента</th><td>Specula 1.0.0, коммит <span class="mono">63a19b2</span></td></tr>
+      <tr><th>Обращений к LLM</th><td>0; токены 0 / 0; стоимость н/д</td></tr>
+      <tr><th>Критерии</th><td>ISO/IEC/IEEE 29148:2018 п. 5.2.5, 5.2.6, 5.2.7; IEEE Std 830-1998 п. 4.3</td></tr>
+    </table>
+    <p class="muted">Каждая цитата в отчёте автоматически найдена в исходном тексте; находки, чьи цитаты в документе не нашлись, в отчёт не попадают. Ложные находки и дубликаты отсеивает независимый проход-рецензент.</p>
+  </section>
+
+  <section id="slicing">
+    <h2>2. Как агент нарезал требования</h2>
+    <table class="slice">
+      <colgroup><col class="id"><col class="doc"><col class="loc"><col class="kind"><col class="st"><col class="q"></colgroup>
+      <tr><th>ID в отчёте</th><th>ID в документе</th><th>Место</th><th>Вид</th><th>Краткая формулировка</th><th>Цитата</th></tr>
+      <tr><td class="mono">REQ-01</td><td>— (нет номера)</td><td>строка 23</td><td>бизнес-цель</td><td>Дать клиенту возможность узнать о достижении личного бюджета в момент покупки.</td><td class="q">«Дать клиенту возможность узнать о достижении личного бюджета в момент покупки.»</td></tr>
+      <tr><td class="mono">REQ-02</td><td>— (нет номера)</td><td>строка 26</td><td>процесс/архитектура</td><td>Мобильное приложение → сервис настроек. Карточный процессинг → учёт расходов → сервис push.</td><td class="q">«Мобильное приложение → сервис настроек. Карточный процессинг → учёт расходов → сервис push.»</td></tr>
+      <tr><td class="mono">REQ-03</td><td>— (нет номера)</td><td>строка 29</td><td>интерфейс (UI)</td><td>Карты → Расходы → Уведомления. На экране видны переключатель, поле «Порог, ₸», сумма за месяц и кнопка «Сохран…</td><td class="q">«Карты → Расходы → Уведомления. На экране видны переключатель, поле «Порог, ₸», сумма за месяц и кнопка «Сохранить». При ошибке ввода сообщение появля…»</td></tr>
+      <tr><td class="mono">REQ-04</td><td>— (нет номера)</td><td>строка 34</td><td>процесс/архитектура</td><td>Проведение покупки → пересчёт расходов → проверка порога → при достижении отправка push → завершение.</td><td class="q">«Проведение покупки → пересчёт расходов → проверка порога → при достижении отправка push → завершение.»</td></tr>
+      <tr><td class="mono">REQ-05</td><td>Ф-1</td><td>строка 37</td><td>функциональное</td><td>Ф-1. Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно. По умолчанию уведом…</td><td class="q">«Ф-1. Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно. По умолчанию уведомление выключено.»</td></tr>
+      <tr><td class="mono">REQ-06</td><td>Ф-2</td><td>строка 38</td><td>функциональное</td><td>Ф-2. Месяц определяется по дате совершения покупки в Алматы. В расходы входят проведённые покупки. Возврат уме…</td><td class="q">«Ф-2. Месяц определяется по дате совершения покупки в Алматы. В расходы входят проведённые покупки. Возврат уменьшает расходы месяца исходной покупки.…»</td></tr>
+      <tr><td class="mono">REQ-07</td><td>Ф-3</td><td>строка 39</td><td>функциональное</td><td>Ф-3. Когда расходы переходят от суммы ниже порога к сумме, равной порогу или выше, клиент получает push. На ка…</td><td class="q">«Ф-3. Когда расходы переходят от суммы ниже порога к сумме, равной порогу или выше, клиент получает push. На карту приходится максимум один такой push…»</td></tr>
+      <tr><td class="mono">REQ-08</td><td>Ф-4</td><td>строка 40</td><td>функциональное</td><td>Ф-4. При изменении порога накопленная сумма сохраняется. Если она ниже нового порога, следующее достижение выз…</td><td class="q">«Ф-4. При изменении порога накопленная сумма сохраняется. Если она ниже нового порога, следующее достижение вызывает push независимо от истории предыд…»</td></tr>
+      <tr><td class="mono">REQ-09</td><td>— (нет номера)</td><td>строка 43</td><td>процесс/архитектура</td><td>Процессинг → сервис расходов: проведена покупка. Сервис расходов → настройки: получить порог карты. Сервис рас…</td><td class="q">«Процессинг → сервис расходов: проведена покупка. Сервис расходов → настройки: получить порог карты. Сервис расходов → push: передать последние четыре…»</td></tr>
+      <tr><td class="mono">REQ-10</td><td>— (нет номера)</td><td>строка 46</td><td>нефункциональное</td><td>Сервис передаёт push на отправку в течение минуты после получения события.</td><td class="q">«Сервис передаёт push на отправку в течение минуты после получения события.»</td></tr>
+      <tr><td class="mono">REQ-11</td><td>— (нет номера)</td><td>строка 49</td><td>данные</td><td>Хранить идентификатор карты, месяц, идентификатор операции, сумму покупки в тиынах, признак отправки и порог в…</td><td class="q">«Хранить идентификатор карты, месяц, идентификатор операции, сумму покупки в тиынах, признак отправки и порог в тенге.»</td></tr>
+      <tr><td class="mono">REQ-12</td><td>— (нет номера)</td><td>строка 52</td><td>интеграция</td><td>Приложение читает и сохраняет настройки через дочерний документ «Уведомление о расходах по карте — REST API». …</td><td class="q">«Приложение читает и сохраняет настройки через дочерний документ «Уведомление о расходах по карте — REST API». Повторная доставка одного события проце…»</td></tr>
+      <tr><td class="mono">REQ-13</td><td>— (нет номера)</td><td>строка 57</td><td>прочее</td><td>заполняются тестировщиками</td><td class="q">«заполняются тестировщиками»</td></tr>
+      <tr><td class="mono">REQ-14</td><td>— (нет номера)</td><td>строка 63</td><td>критерий приёмки</td><td>Расходы 48 500 ₸, порог 50 000 ₸ | Провести покупку на 1 500 ₸ | Итог 50 000 ₸ и один push</td><td class="q">«Расходы 48 500 ₸, порог 50 000 ₸ | Провести покупку на 1 500 ₸ | Итог 50 000 ₸ и один push»</td></tr>
+      <tr><td class="mono">REQ-15</td><td>— (нет номера)</td><td>строка 64</td><td>критерий приёмки</td><td>Покупка 31 января в 23:58 на 4 000 ₸ | Провести 1 февраля в 00:03 по Алматы | Февральский счётчик вырос на 4 0…</td><td class="q">«Покупка 31 января в 23:58 на 4 000 ₸ | Провести 1 февраля в 00:03 по Алматы | Февральский счётчик вырос на 4 000 ₸»</td></tr>
+      <tr><td class="mono">REQ-16</td><td>— (нет номера)</td><td>строка 65</td><td>критерий приёмки</td><td>Расходы 19 900 ₸, порог 20 000 ₸ | Перевести 500 ₸ | Счётчик показывает 19 900 ₸</td><td class="q">«Расходы 19 900 ₸, порог 20 000 ₸ | Перевести 500 ₸ | Счётчик показывает 19 900 ₸»</td></tr>
+      <tr><td class="mono">REQ-17</td><td>— (нет номера)</td><td>строка 97</td><td>прочее</td><td>Дочерний документ части A: «Уведомление о расходах по карте — REST API».</td><td class="q">«Дочерний документ части A: «Уведомление о расходах по карте — REST API».»</td></tr>
+      <tr><td class="mono">REQ-18</td><td>Description</td><td>строка 103</td><td>API: общие параметры</td><td>Description | Сохранение порога. Функциональные требования: чтение порога</td><td class="q">«Description | Сохранение порога. Функциональные требования: чтение порога»</td></tr>
+      <tr><td class="mono">REQ-19</td><td>REST type</td><td>строка 104</td><td>API: общие параметры</td><td>REST type | GET</td><td class="q">«REST type | GET»</td></tr>
+      <tr><td class="mono">REQ-20</td><td>Authorization</td><td>строка 105</td><td>API: общие параметры</td><td>Authorization | Bearer, сессия владельца карты</td><td class="q">«Authorization | Bearer, сессия владельца карты»</td></tr>
+      <tr><td class="mono">REQ-21</td><td>Controller</td><td>строка 106</td><td>API: общие параметры</td><td>Controller | AlertsController</td><td class="q">«Controller | AlertsController»</td></tr>
+      <tr><td class="mono">REQ-22</td><td>URL type</td><td>строка 107</td><td>API: общие параметры</td><td>URL type | Dev / Prod</td><td class="q">«URL type | Dev / Prod»</td></tr>
+      <tr><td class="mono">REQ-23</td><td>Request URL</td><td>строка 108</td><td>API: общие параметры</td><td>Request URL | Dev: /alerts/saveLimit . Prod: —</td><td class="q">«Request URL | Dev: /alerts/saveLimit . Prod: —»</td></tr>
+      <tr><td class="mono">REQ-24</td><td>CURL</td><td>строка 109</td><td>API: общие параметры</td><td>CURL | curl -G &#34;$BASE/alerts/saveLimit&#34; -H &#34;Authorization: Bearer $TOKEN&#34; --data &#39;cardId=demo-42&amp;amount=50000&amp;…</td><td class="q">«CURL | curl -G &#34;$BASE/alerts/saveLimit&#34; -H &#34;Authorization: Bearer $TOKEN&#34; --data &#39;cardId=demo-42&amp;amount=50000&amp;enabled=1&#39;»</td></tr>
+      <tr><td class="mono">REQ-25</td><td>Swagger</td><td>строка 110</td><td>API: общие параметры</td><td>Swagger | —</td><td class="q">«Swagger | —»</td></tr>
+      <tr><td class="mono">REQ-26</td><td>Логика работы метода, п. 1</td><td>строка 117</td><td>API: логика</td><td>1. Проверить пользовательскую сессию.</td><td class="q">«1. Проверить пользовательскую сессию.»</td></tr>
+      <tr><td class="mono">REQ-27</td><td>Логика работы метода, п. 2</td><td>строка 118</td><td>API: логика</td><td>2. Проверить принадлежность карты клиенту.</td><td class="q">«2. Проверить принадлежность карты клиенту.»</td></tr>
+      <tr><td class="mono">REQ-28</td><td>Логика работы метода, п. 3</td><td>строка 119</td><td>API: логика</td><td>3. Проверить сумму и переключатель.</td><td class="q">«3. Проверить сумму и переключатель.»</td></tr>
+      <tr><td class="mono">REQ-29</td><td>Логика работы метода, п. 4</td><td>строка 120</td><td>API: логика</td><td>4. Заменить настройку и вернуть результат сохранения.</td><td class="q">«4. Заменить настройку и вернуть результат сохранения.»</td></tr>
+      <tr><td class="mono">REQ-30</td><td>Логика работы метода, п. 5</td><td>строка 121</td><td>API: логика</td><td>5. При отклонении суммы вернуть прежнее состояние и результат ERROR.</td><td class="q">«5. При отклонении суммы вернуть прежнее состояние и результат ERROR.»</td></tr>
+      <tr><td class="mono">REQ-31</td><td>Особые правила, п. 1</td><td>строка 124</td><td>API: логика</td><td>1. Целое число тенге, обе границы включены.</td><td class="q">«1. Целое число тенге, обе границы включены.»</td></tr>
+      <tr><td class="mono">REQ-32</td><td>Особые правила, п. 2</td><td>строка 125</td><td>API: логика</td><td>2. Повторное сохранение заменяет действующую настройку.</td><td class="q">«2. Повторное сохранение заменяет действующую настройку.»</td></tr>
+      <tr><td class="mono">REQ-33</td><td>Особые правила, п. 3</td><td>строка 126</td><td>API: логика</td><td>3. Изменение порога сохраняет накопленные расходы.</td><td class="q">«3. Изменение порога сохраняет накопленные расходы.»</td></tr>
+      <tr><td class="mono">REQ-34</td><td>— (нет номера)</td><td>строка 136</td><td>API: параметр запроса</td><td>Не используются.</td><td class="q">«Не используются.»</td></tr>
+      <tr><td class="mono">REQ-35</td><td>cardId</td><td>строка 142</td><td>API: параметр запроса</td><td>cardId | string | 1–64 | Да | Карта клиента | Идентификатор карты | card_id</td><td class="q">«cardId | string | 1–64 | Да | Карта клиента | Идентификатор карты | card_id»</td></tr>
+      <tr><td class="mono">REQ-36</td><td>amount</td><td>строка 143</td><td>API: параметр запроса</td><td>amount | integer | 32 bit | Да | 1 000–1 000 000 | Порог в тенге | limit_kzt</td><td class="q">«amount | integer | 32 bit | Да | 1 000–1 000 000 | Порог в тенге | limit_kzt»</td></tr>
+      <tr><td class="mono">REQ-37</td><td>enabled</td><td>строка 144</td><td>API: параметр запроса</td><td>enabled | integer | 1 знак | Да | 0 или 1 | Признак включения | enabled</td><td class="q">«enabled | integer | 1 знак | Да | 0 или 1 | Признак включения | enabled»</td></tr>
+      <tr><td class="mono">REQ-38</td><td>— (нет номера)</td><td>строка 147</td><td>API: параметр запроса</td><td>Content-Type: application/json .</td><td class="q">«Content-Type: application/json .»</td></tr>
+      <tr><td class="mono">REQ-39</td><td>— (нет номера)</td><td>строка 148</td><td>API: параметр запроса</td><td>Тело не используется.</td><td class="q">«Тело не используется.»</td></tr>
+      <tr><td class="mono">REQ-40</td><td>— (нет номера)</td><td>строка 151</td><td>API: ответ</td><td>Если результат 200 или 201 — успешный. Если результат 400, 401 и далее — неуспешный.</td><td class="q">«Если результат 200 или 201 — успешный. Если результат 400, 401 и далее — неуспешный.»</td></tr>
+      <tr><td class="mono">REQ-41</td><td>result</td><td>строка 155</td><td>API: ответ</td><td>result | string | OK / ERROR | Исход сохранения | —</td><td class="q">«result | string | OK / ERROR | Исход сохранения | —»</td></tr>
+      <tr><td class="mono">REQ-42</td><td>amount</td><td>строка 156</td><td>API: ответ</td><td>amount | string | При успехе | Порог в тенге | limit_kzt</td><td class="q">«amount | string | При успехе | Порог в тенге | limit_kzt»</td></tr>
+      <tr><td class="mono">REQ-43</td><td>enabled</td><td>строка 157</td><td>API: ответ</td><td>enabled | string | «0» или «1» | Признак включения | enabled</td><td class="q">«enabled | string | «0» или «1» | Признак включения | enabled»</td></tr>
+      <tr><td class="mono">REQ-44</td><td>message</td><td>строка 158</td><td>API: ответ</td><td>message | string | При ошибке | Описание ошибки | —</td><td class="q">«message | string | При ошибке | Описание ошибки | —»</td></tr>
+      <tr><td class="mono">REQ-45</td><td>— (нет номера)</td><td>строки 162–163</td><td>API: статус</td><td>200. Ответ в случае успешного выполнения метода. 400. Ответ в случае, если параметры запроса заполнены неверно…</td><td class="q">«200. Ответ в случае успешного выполнения метода. 400. Ответ в случае, если параметры запроса заполнены неверно.»</td></tr>
+      <tr><td class="mono">REQ-46</td><td>200</td><td>строки 174–176</td><td>API: статус</td><td>401. Ответ в случае, если запрос выполнен без необходимой авторизации. 403. Ответ в случае, если на указанный …</td><td class="q">«401. Ответ в случае, если запрос выполнен без необходимой авторизации. 403. Ответ в случае, если на указанный ресурс доступ запрещен. 500. Ответ в сл…»</td></tr>
+      <tr><td class="mono">REQ-47</td><td>403</td><td>строки 189–190</td><td>API: статус</td><td>Для чужой карты возвращается 404, как и для отсутствующей карты. 404</td><td class="q">«Для чужой карты возвращается 404, как и для отсутствующей карты. 404»</td></tr>
+    </table>
+  </section>
+
+  <section id="each">
+    <h2>3. Проверка каждого требования</h2>
+    <p class="muted">✓ — выполняется, ✗ — нарушено, — — неприменимо. NEC — Необходимость; APP — Уместность; UNA — Однозначность; COM — Полнота; SIN — Единичность; FEA — Выполнимость; VER — Проверяемость; COR — Корректность; CNF — Соответствие.</p>
+    <table class="matrix">
+      <colgroup><col class="req"><col><col><col><col><col><col><col><col><col><col class="f"></colgroup>
+      <tr><th>Требование</th><th class="c">NEC</th><th class="c">APP</th><th class="c">UNA</th><th class="c">COM</th><th class="c">SIN</th><th class="c">FEA</th><th class="c">VER</th><th class="c">COR</th><th class="c">CNF</th><th>Нарушения</th></tr>
+      <tr><td class="mono"><a href="#REQ-01">REQ-01</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-02">REQ-02</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-03">REQ-03</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-04">REQ-04</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-05">REQ-05</a> <span class="muted">Ф-1</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-015">D-015</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-06">REQ-06</a> <span class="muted">Ф-2</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-002">D-002</a> <a href="#D-016">D-016</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-07">REQ-07</a> <span class="muted">Ф-3</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-017">D-017</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-08">REQ-08</a> <span class="muted">Ф-4</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-018">D-018</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-09">REQ-09</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-10">REQ-10</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-003">D-003</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-11">REQ-11</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-004">D-004</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-12">REQ-12</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-13">REQ-13</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-14">REQ-14</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-15">REQ-15</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-005">D-005</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-16">REQ-16</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-17">REQ-17</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-18">REQ-18</a> <span class="muted">Description</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-001">D-001</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-19">REQ-19</a> <span class="muted">REST type</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-001">D-001</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-20">REQ-20</a> <span class="muted">Authorization</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-21">REQ-21</a> <span class="muted">Controller</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-22">REQ-22</a> <span class="muted">URL type</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-23">REQ-23</a> <span class="muted">Request URL</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-006">D-006</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-24">REQ-24</a> <span class="muted">CURL</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-25">REQ-25</a> <span class="muted">Swagger</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-007">D-007</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-26">REQ-26</a> <span class="muted">Логика работы метода, п. 1</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-27">REQ-27</a> <span class="muted">Логика работы метода, п. 2</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-28">REQ-28</a> <span class="muted">Логика работы метода, п. 3</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-29">REQ-29</a> <span class="muted">Логика работы метода, п. 4</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-30">REQ-30</a> <span class="muted">Логика работы метода, п. 5</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-31">REQ-31</a> <span class="muted">Особые правила, п. 1</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-32">REQ-32</a> <span class="muted">Особые правила, п. 2</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-33">REQ-33</a> <span class="muted">Особые правила, п. 3</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-34">REQ-34</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-35">REQ-35</a> <span class="muted">cardId</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-36">REQ-36</a> <span class="muted">amount</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-37">REQ-37</a> <span class="muted">enabled</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-38">REQ-38</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-019">D-019</a> </td></tr>
+      <tr><td class="mono"><a href="#REQ-39">REQ-39</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-40">REQ-40</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-41">REQ-41</a> <span class="muted">result</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-42">REQ-42</a> <span class="muted">amount</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-43">REQ-43</a> <span class="muted">enabled</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-44">REQ-44</a> <span class="muted">message</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-45">REQ-45</a></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-46">REQ-46</a> <span class="muted">200</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td></td></tr>
+      <tr><td class="mono"><a href="#REQ-47">REQ-47</a> <span class="muted">403</span></td>
+<td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-issue">✗</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td><td class="c"><span class="st-na">—</span></td>        <td><a href="#D-008">D-008</a> </td></tr>
+    </table>
+    <div class="req" id="REQ-01">
+      <h3>REQ-01 <span class="muted">· бизнес-цель · строка 23</span></h3>
+      <blockquote>«Дать клиенту возможность узнать о достижении личного бюджета в момент покупки.» <span class="muted">— Часть A. Новый функционал › Цели</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-02">
+      <h3>REQ-02 <span class="muted">· процесс/архитектура · строка 26</span></h3>
+      <blockquote>«Мобильное приложение → сервис настроек. Карточный процессинг → учёт расходов → сервис push.» <span class="muted">— Часть A. Новый функционал › Архитектура решения</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-03">
+      <h3>REQ-03 <span class="muted">· интерфейс (UI) · строка 29</span></h3>
+      <blockquote>«Карты → Расходы → Уведомления. На экране видны переключатель, поле «Порог, ₸», сумма за месяц и кнопка «Сохранить». При ошибке ввода сообщение появляется под полем.» <span class="muted">— Часть A. Новый функционал › Дизайн процесса UI</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-04">
+      <h3>REQ-04 <span class="muted">· процесс/архитектура · строка 34</span></h3>
+      <blockquote>«Проведение покупки → пересчёт расходов → проверка порога → при достижении отправка push → завершение.» <span class="muted">— Часть A. Новый функционал › Требования к изменениям › BPMN схема процесса</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-05">
+      <h3>REQ-05 · Ф-1 <span class="muted">· функциональное · строка 37</span></h3>
+      <blockquote>«Ф-1. Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно. По умолчанию уведомление выключено.» <span class="muted">— Часть A. Новый функционал › Требования к изменениям › Функциональные требования</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip issue" title="Единичность">SIN <span class="st-issue">✗</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding minor" id="D-015">
+  <div class="head"><span class="badge minor">Незначительный</span><span class="fid">D-015</span><span class="title">Ф-1 содержит 2 утверждения</span></div>
+  <div class="meta">SIN «Единичность» · ISO 29148 5.2.5 e) · REQ-05 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 37</b> <span class="muted">(Часть A. Новый функционал › Требования к изменениям › Функциональные требования)</span> — <span class="q">«Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно.»</span></dd>
+    <dt>Где</dt><dd><b>строка 37</b> <span class="muted">(Часть A. Новый функционал › Требования к изменениям › Функциональные требования)</span> — <span class="q">«По умолчанию уведомление выключено.»</span></dd>
+    <dt>Проблема</dt><dd>Пункт Ф-1 объединяет 2 самостоятельных утверждения; их нельзя по отдельности трассировать к критериям приёмки и отметить как выполненные (ISO 29148, п. 5.2.5 e).</dd>
+    <dt>Как исправить</dt><dd>Разбить Ф-1 на Ф-1.1…Ф-1.2 — по одному проверяемому утверждению.</dd>
+  </dl>
+</div>
+    </div>
+    <div class="req" id="REQ-06">
+      <h3>REQ-06 · Ф-2 <span class="muted">· функциональное · строка 38</span></h3>
+      <blockquote>«Ф-2. Месяц определяется по дате совершения покупки в Алматы. В расходы входят проведённые покупки. Возврат уменьшает расходы месяца исходной покупки. Переводы и снятие наличных исключаются.» <span class="muted">— Часть A. Новый функционал › Требования к изменениям › Функциональные требования</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip issue" title="Однозначность">UNA <span class="st-issue">✗</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip issue" title="Единичность">SIN <span class="st-issue">✗</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding major" id="D-002">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-002</span><span class="title">Часовой пояс задан названием города</span></div>
+  <div class="meta">UNA «Однозначность» · ISO 29148 5.2.5 c); IEEE 830 4.3.3 · REQ-06 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 38</b> <span class="muted">(Часть A. Новый функционал › Требования к изменениям › Функциональные требования)</span> — <span class="q">«Месяц определяется по дате совершения покупки в Алматы.»</span></dd>
+    <dt>Проблема</dt><dd>«в Алматы» не задаёт смещение UTC явно; в Казахстане часовые пояса менялись (2024), и границы месяца для операций около полуночи будут вычислены по-разному.</dd>
+    <dt>Как исправить</dt><dd>Указать часовой пояс явно (например, UTC+05:00, Asia/Almaty) и какое время операции берётся: авторизации или проведения.</dd>
+  </dl>
+</div>
+<div class="finding minor" id="D-016">
+  <div class="head"><span class="badge minor">Незначительный</span><span class="fid">D-016</span><span class="title">Ф-2 содержит 4 утверждения</span></div>
+  <div class="meta">SIN «Единичность» · ISO 29148 5.2.5 e) · REQ-06 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 38</b> <span class="muted">(Часть A. Новый функционал › Требования к изменениям › Функциональные требования)</span> — <span class="q">«Месяц определяется по дате совершения покупки в Алматы.»</span></dd>
+    <dt>Где</dt><dd><b>строка 38</b> <span class="muted">(Часть A. Новый функционал › Требования к изменениям › Функциональные требования)</span> — <span class="q">«Переводы и снятие наличных исключаются.»</span></dd>
+    <dt>Проблема</dt><dd>Пункт Ф-2 объединяет 4 самостоятельных утверждения; их нельзя по отдельности трассировать к критериям приёмки и отметить как выполненные (ISO 29148, п. 5.2.5 e).</dd>
+    <dt>Как исправить</dt><dd>Разбить Ф-2 на Ф-2.1…Ф-2.4 — по одному проверяемому утверждению.</dd>
+  </dl>
+</div>
+    </div>
+    <div class="req" id="REQ-07">
+      <h3>REQ-07 · Ф-3 <span class="muted">· функциональное · строка 39</span></h3>
+      <blockquote>«Ф-3. Когда расходы переходят от суммы ниже порога к сумме, равной порогу или выше, клиент получает push. На карту приходится максимум один такой push за календарный месяц.» <span class="muted">— Часть A. Новый функционал › Требования к изменениям › Функциональные требования</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip issue" title="Единичность">SIN <span class="st-issue">✗</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding minor" id="D-017">
+  <div class="head"><span class="badge minor">Незначительный</span><span class="fid">D-017</span><span class="title">Ф-3 содержит 2 утверждения</span></div>
+  <div class="meta">SIN «Единичность» · ISO 29148 5.2.5 e) · REQ-07 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 39</b> <span class="muted">(Часть A. Новый функционал › Требования к изменениям › Функциональные требования)</span> — <span class="q">«Когда расходы переходят от суммы ниже порога к сумме, равной порогу или выше, клиент получает push.»</span></dd>
+    <dt>Где</dt><dd><b>строка 39</b> <span class="muted">(Часть A. Новый функционал › Требования к изменениям › Функциональные требования)</span> — <span class="q">«На карту приходится максимум один такой push за календарный месяц.»</span></dd>
+    <dt>Проблема</dt><dd>Пункт Ф-3 объединяет 2 самостоятельных утверждения; их нельзя по отдельности трассировать к критериям приёмки и отметить как выполненные (ISO 29148, п. 5.2.5 e).</dd>
+    <dt>Как исправить</dt><dd>Разбить Ф-3 на Ф-3.1…Ф-3.2 — по одному проверяемому утверждению.</dd>
+  </dl>
+</div>
+    </div>
+    <div class="req" id="REQ-08">
+      <h3>REQ-08 · Ф-4 <span class="muted">· функциональное · строка 40</span></h3>
+      <blockquote>«Ф-4. При изменении порога накопленная сумма сохраняется. Если она ниже нового порога, следующее достижение вызывает push независимо от истории предыдущей настройки.» <span class="muted">— Часть A. Новый функционал › Требования к изменениям › Функциональные требования</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip issue" title="Единичность">SIN <span class="st-issue">✗</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding minor" id="D-018">
+  <div class="head"><span class="badge minor">Незначительный</span><span class="fid">D-018</span><span class="title">Ф-4 содержит 2 утверждения</span></div>
+  <div class="meta">SIN «Единичность» · ISO 29148 5.2.5 e) · REQ-08 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 40</b> <span class="muted">(Часть A. Новый функционал › Требования к изменениям › Функциональные требования)</span> — <span class="q">«При изменении порога накопленная сумма сохраняется.»</span></dd>
+    <dt>Где</dt><dd><b>строка 40</b> <span class="muted">(Часть A. Новый функционал › Требования к изменениям › Функциональные требования)</span> — <span class="q">«Если она ниже нового порога, следующее достижение вызывает push независимо от истории предыдущей настройки.»</span></dd>
+    <dt>Проблема</dt><dd>Пункт Ф-4 объединяет 2 самостоятельных утверждения; их нельзя по отдельности трассировать к критериям приёмки и отметить как выполненные (ISO 29148, п. 5.2.5 e).</dd>
+    <dt>Как исправить</dt><dd>Разбить Ф-4 на Ф-4.1…Ф-4.2 — по одному проверяемому утверждению.</dd>
+  </dl>
+</div>
+    </div>
+    <div class="req" id="REQ-09">
+      <h3>REQ-09 <span class="muted">· процесс/архитектура · строка 43</span></h3>
+      <blockquote>«Процессинг → сервис расходов: проведена покупка. Сервис расходов → настройки: получить порог карты. Сервис расходов → push: передать последние четыре цифры карты и сумму при достижении порога.» <span class="muted">— Часть A. Новый функционал › Sequence Diagram</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-10">
+      <h3>REQ-10 <span class="muted">· нефункциональное · строка 46</span></h3>
+      <blockquote>«Сервис передаёт push на отправку в течение минуты после получения события.» <span class="muted">— Часть A. Новый функционал › Нефункциональные требования</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip issue" title="Проверяемость">VER <span class="st-issue">✗</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding major" id="D-003">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-003</span><span class="title">Временное требование без условий измерения</span></div>
+  <div class="meta">VER «Проверяемость» · ISO 29148 5.2.5 g); IEEE 830 4.3.7 · REQ-10 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 46</b> <span class="muted">(Часть A. Новый функционал › Нефункциональные требования)</span> — <span class="q">«Сервис передаёт push на отправку в течение минуты после получения события.»</span></dd>
+    <dt>Проблема</dt><dd>Ограничение по времени не содержит доли запросов (перцентиля), нагрузки и точек начала/окончания отсчёта — нельзя построить нагрузочный тест с однозначным критерием прохождения.</dd>
+    <dt>Как исправить</dt><dd>Пример: «95% push передаются в сервис отправки не позднее 60 с с момента получения события о проведении, при нагрузке до N событий/с».</dd>
+  </dl>
+</div>
+<p class="muted">Также затрагивается нарушениями набора: <a href="#D-021">D-021</a> </p>    </div>
+    <div class="req" id="REQ-11">
+      <h3>REQ-11 <span class="muted">· данные · строка 49</span></h3>
+      <blockquote>«Хранить идентификатор карты, месяц, идентификатор операции, сумму покупки в тиынах, признак отправки и порог в тенге.» <span class="muted">— Часть A. Новый функционал › Требования к данным</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip issue" title="Однозначность">UNA <span class="st-issue">✗</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding major" id="D-004">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-004</span><span class="title">Денежные величины хранятся в разных единицах</span></div>
+  <div class="meta">UNA «Однозначность» · ISO 29148 5.2.5 c); IEEE 830 4.3.3 · REQ-11 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 49</b> <span class="muted">(Часть A. Новый функционал › Требования к данным)</span> — <span class="q">«сумму покупки в тиынах»</span></dd>
+    <dt>Где</dt><dd><b>строка 49</b> <span class="muted">(Часть A. Новый функционал › Требования к данным)</span> — <span class="q">«признак отправки и порог в тенге»</span></dd>
+    <dt>Проблема</dt><dd>В одном требовании суммы заданы в разных единицах (минимальная и основная единица валюты). Не определено правило пересчёта и округления при сравнении суммы с порогом — риск ошибки в 100 раз.</dd>
+    <dt>Как исправить</dt><dd>Хранить все суммы в одной единице (например, в тиынах, целым числом) и явно описать преобразование.</dd>
+  </dl>
+</div>
+<p class="muted">Также затрагивается нарушениями набора: <a href="#D-021">D-021</a> </p>    </div>
+    <div class="req" id="REQ-12">
+      <h3>REQ-12 <span class="muted">· интеграция · строка 52</span></h3>
+      <blockquote>«Приложение читает и сохраняет настройки через дочерний документ «Уведомление о расходах по карте — REST API». Повторная доставка одного события процессинга сохраняет исходный итог.» <span class="muted">— Часть A. Новый функционал › Требования к интеграции</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p><p class="muted">Также затрагивается нарушениями набора: <a href="#D-021">D-021</a> </p>    </div>
+    <div class="req" id="REQ-13">
+      <h3>REQ-13 <span class="muted">· прочее · строка 57</span></h3>
+      <blockquote>«заполняются тестировщиками» <span class="muted">— Часть A. Новый функционал › Требования к тестированию › Тестирование требований</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p><p class="muted">Также затрагивается нарушениями набора: <a href="#D-009">D-009</a> </p>    </div>
+    <div class="req" id="REQ-14">
+      <h3>REQ-14 <span class="muted">· критерий приёмки · строка 63</span></h3>
+      <blockquote>«Расходы 48 500 ₸, порог 50 000 ₸ | Провести покупку на 1 500 ₸ | Итог 50 000 ₸ и один push» <span class="muted">— Часть A. Новый функционал › Критерии приемки</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-15">
+      <h3>REQ-15 <span class="muted">· критерий приёмки · строка 64</span></h3>
+      <blockquote>«Покупка 31 января в 23:58 на 4 000 ₸ | Провести 1 февраля в 00:03 по Алматы | Февральский счётчик вырос на 4 000 ₸» <span class="muted">— Часть A. Новый функционал › Критерии приемки</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip issue" title="Однозначность">UNA <span class="st-issue">✗</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding major" id="D-005">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-005</span><span class="title">Часовой пояс задан названием города</span></div>
+  <div class="meta">UNA «Однозначность» · ISO 29148 5.2.5 c); IEEE 830 4.3.3 · REQ-15 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 64</b> <span class="muted">(Часть A. Новый функционал › Критерии приемки)</span> — <span class="q">«Покупка 31 января в 23:58 на 4 000 ₸ | Провести 1 февраля в 00:03 по Алматы | Февральский счётчик вырос на 4 000 ₸»</span></dd>
+    <dt>Проблема</dt><dd>«по Алматы» не задаёт смещение UTC явно; в Казахстане часовые пояса менялись (2024), и границы месяца для операций около полуночи будут вычислены по-разному.</dd>
+    <dt>Как исправить</dt><dd>Указать часовой пояс явно (например, UTC+05:00, Asia/Almaty) и какое время операции берётся: авторизации или проведения.</dd>
+  </dl>
+</div>
+    </div>
+    <div class="req" id="REQ-16">
+      <h3>REQ-16 <span class="muted">· критерий приёмки · строка 65</span></h3>
+      <blockquote>«Расходы 19 900 ₸, порог 20 000 ₸ | Перевести 500 ₸ | Счётчик показывает 19 900 ₸» <span class="muted">— Часть A. Новый функционал › Критерии приемки</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-17">
+      <h3>REQ-17 <span class="muted">· прочее · строка 97</span></h3>
+      <blockquote>«Дочерний документ части A: «Уведомление о расходах по карте — REST API».» <span class="muted">— Часть B. REST API</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-18">
+      <h3>REQ-18 · Description <span class="muted">· API: общие параметры · строка 103</span></h3>
+      <blockquote>«Description | Сохранение порога. Функциональные требования: чтение порога» <span class="muted">— Часть B. REST API › Общие параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip issue" title="Уместность">APP <span class="st-issue">✗</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding critical" id="D-001">
+  <div class="head"><span class="badge critical">Критичный</span><span class="fid">D-001</span><span class="title">Изменение состояния через HTTP GET</span></div>
+  <div class="meta">APP «Уместность» · ISO 29148 5.2.5 b); IEEE 830 4.7 · REQ-19, REQ-18 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 104</b> <span class="muted">(Часть B. REST API › Общие параметры)</span> — <span class="q">«REST type | GET»</span></dd>
+    <dt>Где</dt><dd><b>строка 103</b> <span class="muted">(Часть B. REST API › Общие параметры)</span> — <span class="q">«Description | Сохранение порога. Функциональные требования:»</span></dd>
+    <dt>Проблема</dt><dd>Метод меняет настройку на сервере, но объявлен как GET. GET по RFC 9110 должен быть безопасным: запросы кэшируются прокси, повторяются браузером, параметры (включая cardId) попадают в логи и историю.</dd>
+    <dt>Как исправить</dt><dd>Использовать PUT /alerts/limit (идемпотентная замена) или POST с телом JSON; для чтения выделить отдельный GET.</dd>
+  </dl>
+</div>
+    </div>
+    <div class="req" id="REQ-19">
+      <h3>REQ-19 · REST type <span class="muted">· API: общие параметры · строка 104</span></h3>
+      <blockquote>«REST type | GET» <span class="muted">— Часть B. REST API › Общие параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip issue" title="Уместность">APP <span class="st-issue">✗</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding critical" id="D-001">
+  <div class="head"><span class="badge critical">Критичный</span><span class="fid">D-001</span><span class="title">Изменение состояния через HTTP GET</span></div>
+  <div class="meta">APP «Уместность» · ISO 29148 5.2.5 b); IEEE 830 4.7 · REQ-19, REQ-18 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 104</b> <span class="muted">(Часть B. REST API › Общие параметры)</span> — <span class="q">«REST type | GET»</span></dd>
+    <dt>Где</dt><dd><b>строка 103</b> <span class="muted">(Часть B. REST API › Общие параметры)</span> — <span class="q">«Description | Сохранение порога. Функциональные требования:»</span></dd>
+    <dt>Проблема</dt><dd>Метод меняет настройку на сервере, но объявлен как GET. GET по RFC 9110 должен быть безопасным: запросы кэшируются прокси, повторяются браузером, параметры (включая cardId) попадают в логи и историю.</dd>
+    <dt>Как исправить</dt><dd>Использовать PUT /alerts/limit (идемпотентная замена) или POST с телом JSON; для чтения выделить отдельный GET.</dd>
+  </dl>
+</div>
+    </div>
+    <div class="req" id="REQ-20">
+      <h3>REQ-20 · Authorization <span class="muted">· API: общие параметры · строка 105</span></h3>
+      <blockquote>«Authorization | Bearer, сессия владельца карты» <span class="muted">— Часть B. REST API › Общие параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-21">
+      <h3>REQ-21 · Controller <span class="muted">· API: общие параметры · строка 106</span></h3>
+      <blockquote>«Controller | AlertsController» <span class="muted">— Часть B. REST API › Общие параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-22">
+      <h3>REQ-22 · URL type <span class="muted">· API: общие параметры · строка 107</span></h3>
+      <blockquote>«URL type | Dev / Prod» <span class="muted">— Часть B. REST API › Общие параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-23">
+      <h3>REQ-23 · Request URL <span class="muted">· API: общие параметры · строка 108</span></h3>
+      <blockquote>«Request URL | Dev: /alerts/saveLimit . Prod: —» <span class="muted">— Часть B. REST API › Общие параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip issue" title="Полнота">COM <span class="st-issue">✗</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding major" id="D-006">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-006</span><span class="title">Не заполнено поле «Request URL»</span></div>
+  <div class="meta">COM «Полнота» · ISO 29148 5.2.5 d); IEEE 830 4.3.4 · REQ-23 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 108</b> <span class="muted">(Часть B. REST API › Общие параметры)</span> — <span class="q">«Request URL | Dev: /alerts/saveLimit . Prod: —»</span></dd>
+    <dt>Проблема</dt><dd>Значение поля «Request URL» отсутствует («—»): спецификация неполна для реализации и интеграционного тестирования.</dd>
+    <dt>Как исправить</dt><dd>Указать значение поля «Request URL» или пометить, что оно не применяется, с обоснованием.</dd>
+  </dl>
+</div>
+    </div>
+    <div class="req" id="REQ-24">
+      <h3>REQ-24 · CURL <span class="muted">· API: общие параметры · строка 109</span></h3>
+      <blockquote>«CURL | curl -G &#34;$BASE/alerts/saveLimit&#34; -H &#34;Authorization: Bearer $TOKEN&#34; --data &#39;cardId=demo-42&amp;amount=50000&amp;enabled=1&#39;» <span class="muted">— Часть B. REST API › Общие параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-25">
+      <h3>REQ-25 · Swagger <span class="muted">· API: общие параметры · строка 110</span></h3>
+      <blockquote>«Swagger | —» <span class="muted">— Часть B. REST API › Общие параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip issue" title="Полнота">COM <span class="st-issue">✗</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding major" id="D-007">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-007</span><span class="title">Не заполнено поле «Swagger»</span></div>
+  <div class="meta">COM «Полнота» · ISO 29148 5.2.5 d); IEEE 830 4.3.4 · REQ-25 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 110</b> <span class="muted">(Часть B. REST API › Общие параметры)</span> — <span class="q">«Swagger | —»</span></dd>
+    <dt>Проблема</dt><dd>Значение поля «Swagger» отсутствует («—»): спецификация неполна для реализации и интеграционного тестирования.</dd>
+    <dt>Как исправить</dt><dd>Указать значение поля «Swagger» или пометить, что оно не применяется, с обоснованием.</dd>
+  </dl>
+</div>
+    </div>
+    <div class="req" id="REQ-26">
+      <h3>REQ-26 · Логика работы метода, п. 1 <span class="muted">· API: логика · строка 117</span></h3>
+      <blockquote>«1. Проверить пользовательскую сессию.» <span class="muted">— Часть B. REST API › Логика работы метода</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-27">
+      <h3>REQ-27 · Логика работы метода, п. 2 <span class="muted">· API: логика · строка 118</span></h3>
+      <blockquote>«2. Проверить принадлежность карты клиенту.» <span class="muted">— Часть B. REST API › Логика работы метода</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-28">
+      <h3>REQ-28 · Логика работы метода, п. 3 <span class="muted">· API: логика · строка 119</span></h3>
+      <blockquote>«3. Проверить сумму и переключатель.» <span class="muted">— Часть B. REST API › Логика работы метода</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-29">
+      <h3>REQ-29 · Логика работы метода, п. 4 <span class="muted">· API: логика · строка 120</span></h3>
+      <blockquote>«4. Заменить настройку и вернуть результат сохранения.» <span class="muted">— Часть B. REST API › Логика работы метода</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-30">
+      <h3>REQ-30 · Логика работы метода, п. 5 <span class="muted">· API: логика · строка 121</span></h3>
+      <blockquote>«5. При отклонении суммы вернуть прежнее состояние и результат ERROR.» <span class="muted">— Часть B. REST API › Логика работы метода</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-31">
+      <h3>REQ-31 · Особые правила, п. 1 <span class="muted">· API: логика · строка 124</span></h3>
+      <blockquote>«1. Целое число тенге, обе границы включены.» <span class="muted">— Часть B. REST API › Особые правила</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-32">
+      <h3>REQ-32 · Особые правила, п. 2 <span class="muted">· API: логика · строка 125</span></h3>
+      <blockquote>«2. Повторное сохранение заменяет действующую настройку.» <span class="muted">— Часть B. REST API › Особые правила</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-33">
+      <h3>REQ-33 · Особые правила, п. 3 <span class="muted">· API: логика · строка 126</span></h3>
+      <blockquote>«3. Изменение порога сохраняет накопленные расходы.» <span class="muted">— Часть B. REST API › Особые правила</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-34">
+      <h3>REQ-34 <span class="muted">· API: параметр запроса · строка 136</span></h3>
+      <blockquote>«Не используются.» <span class="muted">— Часть B. REST API › Параметры запроса › Path-параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-35">
+      <h3>REQ-35 · cardId <span class="muted">· API: параметр запроса · строка 142</span></h3>
+      <blockquote>«cardId | string | 1–64 | Да | Карта клиента | Идентификатор карты | card_id» <span class="muted">— Часть B. REST API › Параметры запроса › Query-параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-36">
+      <h3>REQ-36 · amount <span class="muted">· API: параметр запроса · строка 143</span></h3>
+      <blockquote>«amount | integer | 32 bit | Да | 1 000–1 000 000 | Порог в тенге | limit_kzt» <span class="muted">— Часть B. REST API › Параметры запроса › Query-параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-37">
+      <h3>REQ-37 · enabled <span class="muted">· API: параметр запроса · строка 144</span></h3>
+      <blockquote>«enabled | integer | 1 знак | Да | 0 или 1 | Признак включения | enabled» <span class="muted">— Часть B. REST API › Параметры запроса › Query-параметры</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-38">
+      <h3>REQ-38 <span class="muted">· API: параметр запроса · строка 147</span></h3>
+      <blockquote>«Content-Type: application/json .» <span class="muted">— Часть B. REST API › Параметры запроса › Request body</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip issue" title="Корректность">COR <span class="st-issue">✗</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding minor" id="D-019">
+  <div class="head"><span class="badge minor">Незначительный</span><span class="fid">D-019</span><span class="title">Content-Type задан для запроса без тела</span></div>
+  <div class="meta">COR «Корректность» · ISO 29148 5.2.5 h); IEEE 830 4.3.2 · REQ-38 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 147</b> <span class="muted">(Часть B. REST API › Параметры запроса › Request body)</span> — <span class="q">«Content-Type: application/json .»</span></dd>
+    <dt>Проблема</dt><dd>Для GET-запроса без тела указан Content-Type: application/json — значение не применяется и вводит в заблуждение.</dd>
+    <dt>Как исправить</dt><dd>Удалить Content-Type запроса или перенести параметры в тело при смене метода на PUT/POST.</dd>
+  </dl>
+</div>
+    </div>
+    <div class="req" id="REQ-39">
+      <h3>REQ-39 <span class="muted">· API: параметр запроса · строка 148</span></h3>
+      <blockquote>«Тело не используется.» <span class="muted">— Часть B. REST API › Параметры запроса › Request body</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-40">
+      <h3>REQ-40 <span class="muted">· API: ответ · строка 151</span></h3>
+      <blockquote>«Если результат 200 или 201 — успешный. Если результат 400, 401 и далее — неуспешный.» <span class="muted">— Часть B. REST API › Ответ</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-41">
+      <h3>REQ-41 · result <span class="muted">· API: ответ · строка 155</span></h3>
+      <blockquote>«result | string | OK / ERROR | Исход сохранения | —» <span class="muted">— Часть B. REST API › Ответ</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-42">
+      <h3>REQ-42 · amount <span class="muted">· API: ответ · строка 156</span></h3>
+      <blockquote>«amount | string | При успехе | Порог в тенге | limit_kzt» <span class="muted">— Часть B. REST API › Ответ</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-43">
+      <h3>REQ-43 · enabled <span class="muted">· API: ответ · строка 157</span></h3>
+      <blockquote>«enabled | string | «0» или «1» | Признак включения | enabled» <span class="muted">— Часть B. REST API › Ответ</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-44">
+      <h3>REQ-44 · message <span class="muted">· API: ответ · строка 158</span></h3>
+      <blockquote>«message | string | При ошибке | Описание ошибки | —» <span class="muted">— Часть B. REST API › Ответ</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-45">
+      <h3>REQ-45 <span class="muted">· API: статус · строки 162–163</span></h3>
+      <blockquote>«200. Ответ в случае успешного выполнения метода. 400. Ответ в случае, если параметры запроса заполнены неверно.» <span class="muted">— Часть B. REST API › Статусы</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-46">
+      <h3>REQ-46 · 200 <span class="muted">· API: статус · строки 174–176</span></h3>
+      <blockquote>«401. Ответ в случае, если запрос выполнен без необходимой авторизации. 403. Ответ в случае, если на указанный ресурс доступ запрещен. 500. Ответ в случае, если произошла внутренняя ошибка сервера.» <span class="muted">— Часть B. REST API › Статусы › 200. Successful — Created</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip na" title="Полнота">COM <span class="st-na">—</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>    </div>
+    <div class="req" id="REQ-47">
+      <h3>REQ-47 · 403 <span class="muted">· API: статус · строки 189–190</span></h3>
+      <blockquote>«Для чужой карты возвращается 404, как и для отсутствующей карты. 404» <span class="muted">— Часть B. REST API › Статусы › 403. Unsuccessful — Forbidden</span></blockquote>
+      <div class="chars"><span class="chip na" title="Необходимость">NEC <span class="st-na">—</span></span><span class="chip na" title="Уместность">APP <span class="st-na">—</span></span><span class="chip na" title="Однозначность">UNA <span class="st-na">—</span></span><span class="chip issue" title="Полнота">COM <span class="st-issue">✗</span></span><span class="chip na" title="Единичность">SIN <span class="st-na">—</span></span><span class="chip na" title="Выполнимость">FEA <span class="st-na">—</span></span><span class="chip na" title="Проверяемость">VER <span class="st-na">—</span></span><span class="chip na" title="Корректность">COR <span class="st-na">—</span></span><span class="chip na" title="Соответствие">CNF <span class="st-na">—</span></span></div>
+<div class="finding major" id="D-008">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-008</span><span class="title">Код 404 используется, но не описан в перечне статусов</span></div>
+  <div class="meta">COM «Полнота» · ISO 29148 5.2.5 d); IEEE 830 4.3.4 · REQ-47 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строки 189–190</b> <span class="muted">(Часть B. REST API › Статусы › 403. Unsuccessful — Forbidden)</span> — <span class="q">«Для чужой карты возвращается 404, как и для отсутствующей карты. 404»</span></dd>
+    <dt>Проблема</dt><dd>Текст требует вернуть 404, но в перечне статусов метода такого кода нет; заголовок раздела при этом указывает другой код.</dd>
+    <dt>Как исправить</dt><dd>Добавить 404 в перечень статусов с условием и примером ответа, убрать противоречащий заголовок.</dd>
+  </dl>
+</div>
+    </div>
+  </section>
+
+  <section id="set">
+    <h2>4. Проверка всего набора требований</h2>
+    <table>
+      <tr><th>Характеристика</th><th>Источник</th><th class="c">Оценка</th><th>Вывод</th></tr>
+      <tr><td>S-COM «Полнота набора»</td><td class="muted">ISO 29148 5.2.6 a); IEEE 830 4.3.4</td><td class="c"><span class="st-issue">✗</span></td><td>Нарушения: D-009, D-012.</td></tr>
+      <tr><td>S-CON «Согласованность»</td><td class="muted">ISO 29148 5.2.6 b); IEEE 830 4.3.5</td><td class="c"><span class="st-ok">✓</span></td><td>Нарушений не выявлено.</td></tr>
+      <tr><td>S-FEA «Выполнимость набора»</td><td class="muted">ISO 29148 5.2.6 c)</td><td class="c"><span class="st-ok">✓</span></td><td>Нарушений не выявлено.</td></tr>
+      <tr><td>S-CMP «Понятность»</td><td class="muted">ISO 29148 5.2.6 d)</td><td class="c"><span class="st-ok">✓</span></td><td>Нарушений не выявлено.</td></tr>
+      <tr><td>S-VAL «Валидируемость»</td><td class="muted">ISO 29148 5.2.6 e)</td><td class="c"><span class="st-issue">✗</span></td><td>Нарушения: D-013.</td></tr>
+      <tr><td>S-RNK «Ранжированность по важности и стабильности»</td><td class="muted">IEEE 830 4.3.6</td><td class="c"><span class="st-issue">✗</span></td><td>Нарушения: D-020.</td></tr>
+      <tr><td>S-MOD «Модифицируемость»</td><td class="muted">IEEE 830 4.3.8</td><td class="c"><span class="st-issue">✗</span></td><td>Нарушения: D-011.</td></tr>
+      <tr><td>S-TRC «Трассируемость»</td><td class="muted">IEEE 830 4.3.9; ISO 29148 5.2.8</td><td class="c"><span class="st-issue">✗</span></td><td>Нарушения: D-010, D-021.</td></tr>
+    </table>
+    <h3>4.1. Нарушения уровня набора</h3>
+<div class="finding major" id="D-009">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-009</span><span class="title">Раздел не заполнен: «заполняются тестировщиками»</span></div>
+  <div class="meta">S-COM «Полнота набора» · ISO 29148 5.2.6 a); IEEE 830 4.3.4 · REQ-13 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 57</b> <span class="muted">(Часть A. Новый функционал › Требования к тестированию › Тестирование требований)</span> — <span class="q">«заполняются тестировщиками»</span></dd>
+    <dt>Проблема</dt><dd>В разделе «Тестирование требований» вместо содержания стоит заглушка — набор требований неполон (ISO 29148, п. 5.2.6 a).</dd>
+    <dt>Как исправить</dt><dd>Заполнить раздел до передачи в разработку или явно исключить его из объёма.</dd>
+  </dl>
+</div>
+<div class="finding major" id="D-010">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-010</span><span class="title">Критерии приёмки не связаны с требованиями</span></div>
+  <div class="meta">S-TRC «Трассируемость» · IEEE 830 4.3.9; ISO 29148 5.2.8 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 61</b> <span class="muted">(Часть A. Новый функционал › Критерии приемки)</span> — <span class="q">«Исходные условия | Действие | Ожидаемый результат»</span></dd>
+    <dt>Проблема</dt><dd>В таблице критериев приёмки нет идентификаторов и ссылок на Ф-требования — нельзя построить матрицу покрытия и увидеть, какие требования не проверяются.</dd>
+    <dt>Как исправить</dt><dd>Добавить колонки «ID критерия» и «Проверяет требование» (например, КП-1 → Ф-3).</dd>
+  </dl>
+</div>
+<div class="finding major" id="D-011">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-011</span><span class="title">Не заполнена версия/дата документа</span></div>
+  <div class="meta">S-MOD «Модифицируемость» · IEEE 830 4.3.8 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 68</b> <span class="muted">(Часть A. Новый функционал › Ревью требований)</span> — <span class="q">«Документ (версия/дата) в источнике не заполнен. Пункты чек-листа приведены как в шаблоне, отметки не проставлены.»</span></dd>
+    <dt>Проблема</dt><dd>Документ не имеет версии и даты: нельзя однозначно сослаться на редакцию, по которой ведутся разработка и тестирование.</dd>
+    <dt>Как исправить</dt><dd>Указать номер версии, дату и историю изменений.</dd>
+  </dl>
+</div>
+<div class="finding major" id="D-012">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-012</span><span class="title">Чек-лист ревью требований не заполнен</span></div>
+  <div class="meta">S-COM «Полнота набора» · ISO 29148 5.2.6 a); IEEE 830 4.3.4 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 72</b> <span class="muted">(Часть A. Новый функционал › Ревью требований)</span> — <span class="q">«Техническое требование зафиксировано и покрывает бизнес-требование | Да / Нет | Да / Нет | ∅»</span></dd>
+    <dt>Где</dt><dd><b>строка 85</b> <span class="muted">(Часть A. Новый функционал › Ревью требований)</span> — <span class="q">«Поддерживается версионность документа / зафиксирована | Да / Нет | Да / Нет | ∅»</span></dd>
+    <dt>Проблема</dt><dd>В 14 пунктах чек-листа оставлены варианты «Да / Нет» без отметок: ревью не проводилось, в том числе не подтверждены тестируемость, отсутствие противоречий и схема отката.</dd>
+    <dt>Как исправить</dt><dd>Провести ревью по чек-листу и проставить отметки с примечаниями, особенно по откату и ИБ.</dd>
+  </dl>
+</div>
+<div class="finding major" id="D-013">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-013</span><span class="title">Пустая таблица «Блок согласующих»</span></div>
+  <div class="meta">S-VAL «Валидируемость» · ISO 29148 5.2.6 e) · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 89</b> <span class="muted">(Часть A. Новый функционал › Блок согласующих)</span> — <span class="q">«Подразделение | ФИО ответственного | Подпись»</span></dd>
+    <dt>Проблема</dt><dd>Таблица «Блок согласующих» не содержит ни одной заполненной строки: требования не согласованы с ответственными подразделениями.</dd>
+    <dt>Как исправить</dt><dd>Заполнить таблицу (подразделение, ФИО, подпись/дата согласования).</dd>
+  </dl>
+</div>
+<div class="finding major" id="D-014">
+  <div class="head"><span class="badge major">Существенный</span><span class="fid">D-014</span><span class="title">Код 200 подписан как «Created»</span></div>
+  <div class="meta">COR «Корректность» · ISO 29148 5.2.5 h); IEEE 830 4.3.2 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 165</b> <span class="muted">(Часть B. REST API › Статусы › 200. Successful — Created)</span> — <span class="q">«200. Successful — Created»</span></dd>
+    <dt>Проблема</dt><dd>Заголовок «200. Successful — Created» сопоставляет коду 200 фразу, соответствующую коду 201: непонятно, какой код должен вернуть сервер.</dd>
+    <dt>Как исправить</dt><dd>Привести код и описание в соответствие (например, «200 Ok»).</dd>
+  </dl>
+</div>
+<div class="finding minor" id="D-020">
+  <div class="head"><span class="badge minor">Незначительный</span><span class="fid">D-020</span><span class="title">Требования не ранжированы по важности и стабильности</span></div>
+  <div class="meta">S-RNK «Ранжированность по важности и стабильности» · IEEE 830 4.3.6 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 31</b> <span class="muted">(Часть A. Новый функционал › Требования к изменениям)</span> — <span class="q">«Требования к изменениям»</span></dd>
+    <dt>Проблема</dt><dd>Ни у одного требования нет приоритета или признака стабильности — при нехватке времени непонятно, что можно отложить (IEEE 830, п. 4.3.6).</dd>
+    <dt>Как исправить</dt><dd>Добавить приоритет (например, MoSCoW) и стабильность к каждому требованию.</dd>
+  </dl>
+</div>
+<div class="finding minor" id="D-021">
+  <div class="head"><span class="badge minor">Незначительный</span><span class="fid">D-021</span><span class="title">Часть требований не имеет идентификаторов</span></div>
+  <div class="meta">S-TRC «Трассируемость» · IEEE 830 4.3.9; ISO 29148 5.2.8 · REQ-10, REQ-11, REQ-12 · правило линтера</div>
+  <dl>
+    <dt>Где</dt><dd><b>строка 46</b> <span class="muted">(Часть A. Новый функционал › Нефункциональные требования)</span> — <span class="q">«Сервис передаёт push на отправку в течение минуты после получения события.»</span></dd>
+    <dt>Где</dt><dd><b>строка 49</b> <span class="muted">(Часть A. Новый функционал › Требования к данным)</span> — <span class="q">«Хранить идентификатор карты, месяц, идентификатор операции, сумму покупки в тиынах, признак отправки и порог в тенге.»</span></dd>
+    <dt>Где</dt><dd><b>строка 52</b> <span class="muted">(Часть A. Новый функционал › Требования к интеграции)</span> — <span class="q">«Приложение читает и сохраняет настройки через дочерний документ «Уведомление о расходах по карте — REST API».»</span></dd>
+    <dt>Проблема</dt><dd>Функциональные требования пронумерованы, а нефункциональные, требования к данным и интеграции — нет; на них нельзя сослаться из тест-кейсов и задач.</dd>
+    <dt>Как исправить</dt><dd>Присвоить идентификаторы (НФ-1, Д-1, И-1…) всем требованиям.</dd>
+  </dl>
+</div>
+  </section>
+
+  <section id="summary">
+    <h2>5. Сводка</h2>
+    <p>Требований: <b>47</b>; без нарушений: <b>34</b>. Подтверждённых нарушений: <b>21</b> — критичных 1, существенных 13, незначительных 7. Отклонено верификатором: 0.</p>
+    <table>
+      <tr><th>Категория</th><th class="c">Критичные</th><th class="c">Существенные</th></tr>
+<tr><td>Лишние проектные решения / неуместные</td><td class="c">1</td><td class="c">0</td></tr><tr><td>Неполные</td><td class="c">0</td><td class="c">5</td></tr><tr><td>Двусмысленные</td><td class="c">0</td><td class="c">3</td></tr><tr><td>Непроверяемые</td><td class="c">0</td><td class="c">1</td></tr><tr><td>Трассируемость</td><td class="c">0</td><td class="c">1</td></tr><tr><td>Модифицируемость</td><td class="c">0</td><td class="c">1</td></tr><tr><td>Валидируемость</td><td class="c">0</td><td class="c">1</td></tr><tr><td>Противоречивые / некорректные</td><td class="c">0</td><td class="c">1</td></tr>    </table>
+    <h3>Критичные дефекты</h3>
+    <table>
+      <tr><th>№</th><th>Категория</th><th>Суть</th><th>Место</th><th>Требования</th></tr>
+<tr><td class="mono"><a href="#D-001">D-001</a></td><td>Лишние проектные решения / неуместные</td><td>Изменение состояния через HTTP GET</td><td>строка 104</td><td>REQ-19, REQ-18</td></tr>    </table>
+  </section>
+
+  <section id="verdict">
+    <h2>6. Итог</h2>
+    <div class="verdict-box">
+      <div>Начинать разработку: <span class="pill no">Нет</span></div>
+      <div>Начинать тестирование: <span class="pill no">Нет</span></div>
+    </div>
+    <p>Проверено требований: 47. Подтверждено нарушений: 21 (критичных — 1, существенных — 13). Есть критичные дефекты, блокирующие разработку: D-001.</p>
+    <h3>Что исправить в первую очередь</h3>
+    <ol class="prio"><li>Изменение состояния через HTTP GET — Использовать PUT /alerts/limit (идемпотентная замена) или POST с телом JSON; для чтения выделить отдельный GET. <span class="muted">(<a href="#D-001">D-001</a>)</span></li><li>Часовой пояс задан названием города — Указать часовой пояс явно (например, UTC+05:00, Asia/Almaty) и какое время операции берётся: авторизации или проведения. <span class="muted">(<a href="#D-002">D-002</a>)</span></li><li>Временное требование без условий измерения — Пример: «95% push передаются в сервис отправки не позднее 60 с с момента получения события о проведении, при нагрузке до N событий/с». <span class="muted">(<a href="#D-003">D-003</a>)</span></li><li>Денежные величины хранятся в разных единицах — Хранить все суммы в одной единице (например, в тиынах, целым числом) и явно описать преобразование. <span class="muted">(<a href="#D-004">D-004</a>)</span></li><li>Часовой пояс задан названием города — Указать часовой пояс явно (например, UTC+05:00, Asia/Almaty) и какое время операции берётся: авторизации или проведения. <span class="muted">(<a href="#D-005">D-005</a>)</span></li><li>Не заполнено поле «Request URL» — Указать значение поля «Request URL» или пометить, что оно не применяется, с обоснованием. <span class="muted">(<a href="#D-006">D-006</a>)</span></li><li>Не заполнено поле «Swagger» — Указать значение поля «Swagger» или пометить, что оно не применяется, с обоснованием. <span class="muted">(<a href="#D-007">D-007</a>)</span></li><li>Код 404 используется, но не описан в перечне статусов — Добавить 404 в перечень статусов с условием и примером ответа, убрать противоречащий заголовок. <span class="muted">(<a href="#D-008">D-008</a>)</span></li></ol>
+  </section>
+
+  <section id="appendix">
+    <h2>Приложения</h2>
+    <h3>А. Отклонённые верификатором находки</h3>
+<p class="muted">Нет.</p>    <h3>Б. Журнал прогона</h3>
+    <table><tr><th>Этап</th><th>Модель</th><th class="c">Вызовов</th><th class="c">Кэш</th><th class="c">Токены</th><th class="c">Стоимость</th><th class="c">Время, с</th></tr>
+<tr><td>lint</td><td class="mono">правила (без LLM)</td><td class="c">0</td><td class="c">0</td><td class="c">0 / 0</td><td class="c">$0.00</td><td class="c">0.0</td></tr>    </table>
+  </section>
+  <footer>Сформировано автоматически агентом Specula 1.0.0 (63a19b2) · 2026-11-27T12:27:29-07:00</footer>
+</div>
+</body>
+</html>
