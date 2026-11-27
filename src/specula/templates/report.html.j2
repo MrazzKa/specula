@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specula — отчёт: {{ p.document_title }}</title>
+<style>
+  :root {
+    --ink: #14202e; --muted: #5b6b7d; --line: #e3e8ef; --bg: #f6f8fb; --card: #ffffff;
+    --navy: #0f2a47; --accent: #e0902a; --crit: #c62828; --major: #d9822b; --minor: #b59a10; --ok: #2e7d32;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 14px; }
+  body { margin: 0; font-family: "Inter", "Segoe UI", "Helvetica Neue", "DejaVu Sans", Arial, sans-serif;
+         color: var(--ink); background: var(--bg); line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 28px 64px; }
+  header.hero { background: var(--navy); color: #fff; border-radius: 14px; padding: 28px 32px; }
+  .brand { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; opacity: .75; }
+  .brand b { color: var(--accent); }
+  h1 { font-size: 26px; margin: 6px 0 14px; line-height: 1.25; }
+  .verdicts { display: flex; gap: 12px; flex-wrap: wrap; }
+  .pill { border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 13px; background: rgba(255,255,255,.12); }
+  .pill.no { background: #fdecea; color: var(--crit); }
+  .pill.conditional { background: #fff4e5; color: #9a5b00; }
+  .pill.yes { background: #e8f5e9; color: var(--ok); }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 18px 0 0; }
+  .kpi { background: rgba(255,255,255,.08); border-radius: 10px; padding: 12px 14px; }
+  .kpi .n { font-size: 24px; font-weight: 700; }
+  .kpi .l { font-size: 12px; opacity: .8; }
+  nav.toc { margin: 22px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  nav.toc a { text-decoration: none; color: var(--navy); background: var(--card); border: 1px solid var(--line);
+              border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 26px; margin: 18px 0; }
+  h2 { font-size: 20px; margin: 0 0 14px; color: var(--navy); }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 8px 0 14px; table-layout: fixed; }
+  td, th { overflow-wrap: anywhere; word-break: break-word; }
+  table.slice col.id { width: 9%; } table.slice col.doc { width: 12%; } table.slice col.loc { width: 9%; }
+  table.slice col.kind { width: 11%; } table.slice col.st { width: 27%; } table.slice col.q { width: 32%; }
+  table.matrix th, table.matrix td { padding: 4px 3px; } table.matrix col.req { width: 15%; } table.matrix col.f { width: 22%; }
+  table.kv th { width: 26%; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; color: #34465a; }
+  td.c, th.c { text-align: center; }
+  .mono { font-family: "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; }
+  .badge.critical { background: var(--crit); } .badge.major { background: var(--major); } .badge.minor { background: var(--minor); }
+  .st-ok { color: var(--ok); font-weight: 700; } .st-issue { color: var(--crit); font-weight: 700; } .st-na { color: #9aa7b5; }
+  .req { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 16px; page-break-inside: avoid; }
+  .req h3 { margin-top: 0; }
+  blockquote { margin: 6px 0 10px; padding: 8px 12px; background: #f7f9fc; border-left: 3px solid var(--accent); border-radius: 4px; }
+  .chars { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  .chip { border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; font-size: 12px; }
+  .chip.issue { border-color: #f3b7b7; background: #fdecea; } .chip.ok { background: #f1f8f1; border-color: #cfe7cf; }
+  .finding { border: 1px solid var(--line); border-left: 4px solid var(--minor); border-radius: 8px; padding: 10px 14px; margin: 10px 0; page-break-inside: avoid; }
+  .finding.critical { border-left-color: var(--crit); } .finding.major { border-left-color: var(--major); }
+  .finding .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .finding .fid { font-weight: 700; } .finding .title { font-weight: 600; }
+  .finding .meta { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+  .finding dl { margin: 0; display: grid; grid-template-columns: 120px 1fr; gap: 4px 10px; font-size: 13px; }
+  .finding dt { color: var(--muted); } .finding dd { margin: 0; }
+  .q { font-style: italic; }
+  .verdict-box { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .verdict-box div { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  ol.prio li { margin: 6px 0; }
+  pre.src { background: #0f1720; color: #d7e0ea; padding: 14px; border-radius: 10px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 24px; }
+  @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } .verdict-box { grid-template-columns: 1fr; } }
+  @page { size: A4; margin: 14mm 12mm; }
+  @media print { html { font-size: 10.5px; } table { font-size: 9.5px; } body { background: #fff; } .wrap { padding: 0; max-width: none; } nav.toc { display: none; }
+                 section { border: none; padding: 0; } header.hero { border-radius: 0; } }
+</style>
+</head>
+<body>
+{% macro badge(s) %}<span class="badge {{ s }}">{{ s|sev }}</span>{% endmacro %}
+{% macro status(s) %}<span class="st-{{ s }}">{{ {"ok": "✓", "issue": "✗", "na": "—"}[s] }}</span>{% endmacro %}
+{% macro finding(f) %}
+<div class="finding {{ f.severity }}" id="{{ f.fid }}">
+  <div class="head">{{ badge(f.severity) }}<span class="fid">{{ f.fid }}</span><span class="title">{{ f.title }}</span></div>
+  <div class="meta">{{ f.criterion }} «{{ f.criterion|crit_name }}» · {{ f.criterion|crit_ref }}{% if f.rids %} · {{ f.rids|join(", ") }}{% endif %} · {{ "правило линтера" if f.origin == "rules" else "анализ LLM" }}</div>
+  <dl>
+    {% for q in f.quotes %}
+    <dt>Где</dt><dd><b>{{ q.location.human() }}</b>{% if q.location.section != "—" %} <span class="muted">({{ q.location.section }})</span>{% endif %} — <span class="q">«{{ q.text|trunc(260) }}»</span>{% if q.score < 95 %} <span class="muted">(совпадение {{ q.score|round|int }}%)</span>{% endif %}</dd>
+    {% endfor %}
+    <dt>Проблема</dt><dd>{{ f.problem }}</dd>
+    <dt>Как исправить</dt><dd>{{ f.fix }}</dd>
+    {% if f.verifier_note %}<dt>Верификатор</dt><dd class="muted">{{ f.verifier_note }}</dd>{% endif %}
+  </dl>
+</div>
+{% endmacro %}
+<div class="wrap">
+  <header class="hero">
+    <div class="brand"><b>Specula</b> · статическая проверка требований · ISO/IEC/IEEE 29148 · IEEE 830</div>
+    <h1>{{ p.document_title }}</h1>
+    <div class="verdicts">
+      <span class="pill {{ r.verdict.dev_ready }}">Разработка: {{ r.verdict.dev_ready|ready }}</span>
+      <span class="pill {{ r.verdict.test_ready }}">Тестирование: {{ r.verdict.test_ready|ready }}</span>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="n">{{ r.requirements|length }}</div><div class="l">требований</div></div>
+      <div class="kpi"><div class="n">{{ r.findings|length }}</div><div class="l">нарушений</div></div>
+      <div class="kpi"><div class="n">{{ sev.critical or 0 }}</div><div class="l">критичных</div></div>
+      <div class="kpi"><div class="n">{{ sev.major or 0 }}</div><div class="l">существенных</div></div>
+      <div class="kpi"><div class="n">{{ sev.minor or 0 }}</div><div class="l">незначительных</div></div>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <a href="#passport">1. Паспорт</a><a href="#slicing">2. Нарезка</a><a href="#each">3. Каждое требование</a>
+    <a href="#set">4. Набор</a><a href="#summary">5. Сводка</a><a href="#verdict">6. Итог</a><a href="#appendix">Приложения</a>
+  </nav>
+
+  <section id="passport">
+    <h2>1. Паспорт прогона</h2>
+    <table class="kv">
+      <tr><th>Документ</th><td>{{ p.document_title }}</td></tr>
+      <tr><th>Входной файл</th><td class="mono">{{ p.document_file }} ({{ p.document_format }}), SHA-256 {{ p.document_sha256[:16] }}…</td></tr>
+      <tr><th>Дата и время прогона</th><td>{{ p.run_started }} — {{ p.run_finished }} ({{ p.duration_s }} с)</td></tr>
+      <tr><th>Режим</th><td>{{ "LLM + детерминированные правила" if p.mode == "llm" else "офлайн: только детерминированные правила (без LLM)" }}</td></tr>
+      <tr><th>Провайдер LLM</th><td>{{ p.provider }}</td></tr>
+      {% for stage, model in p.models.items() %}<tr><th>Модель: {{ stage }}</th><td class="mono">{{ model }}</td></tr>{% endfor %}
+      <tr><th>Версия агента</th><td>{{ p.agent_name }} {{ p.agent_version }}, коммит <span class="mono">{{ p.agent_commit }}</span></td></tr>
+      <tr><th>Обращений к LLM</th><td>{{ p.total_calls }}{% set cached = p.stages|sum(attribute="cached_calls") %}{% if cached %} (из кэша: {{ cached }}){% endif %}; токены {{ p.total_tokens[0] }} / {{ p.total_tokens[1] }}; стоимость {{ p.total_cost|money }}</td></tr>
+      <tr><th>Критерии</th><td>ISO/IEC/IEEE 29148:2018 п. 5.2.5, 5.2.6, 5.2.7; IEEE Std 830-1998 п. 4.3</td></tr>
+    </table>
+    <p class="muted">Каждая цитата в отчёте автоматически найдена в исходном тексте; находки, чьи цитаты в документе не нашлись, в отчёт не попадают. Ложные находки и дубликаты отсеивает независимый проход-рецензент.</p>
+  </section>
+
+  <section id="slicing">
+    <h2>2. Как агент нарезал требования</h2>
+    <table class="slice">
+      <colgroup><col class="id"><col class="doc"><col class="loc"><col class="kind"><col class="st"><col class="q"></colgroup>
+      <tr><th>ID в отчёте</th><th>ID в документе</th><th>Место</th><th>Вид</th><th>Краткая формулировка</th><th>Цитата</th></tr>
+      {% for q in r.requirements %}
+      <tr><td class="mono">{{ q.rid }}</td><td>{{ q.doc_id or "— (нет номера)" }}</td><td>{{ q.location.human() }}</td><td>{{ q.kind }}</td><td>{{ q.statement }}</td><td class="q">«{{ q.quote|trunc(150) }}»</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+
+  <section id="each">
+    <h2>3. Проверка каждого требования</h2>
+    <p class="muted">✓ — выполняется, ✗ — нарушено, — — неприменимо. {% for c in ind_codes %}{{ c }} — {{ c|crit_name }}{{ "; " if not loop.last else "." }}{% endfor %}</p>
+    <table class="matrix">
+      <colgroup><col class="req">{% for c in ind_codes %}<col>{% endfor %}<col class="f"></colgroup>
+      <tr><th>Требование</th>{% for c in ind_codes %}<th class="c">{{ c }}</th>{% endfor %}<th>Нарушения</th></tr>
+      {% for q in r.requirements %}
+      {% set a = r.assessments.get(q.rid) %}{% set cmap = {} %}
+      {% if a %}{% for c in a.characteristics %}{% set _ = cmap.update({c.code: c.status}) %}{% endfor %}{% endif %}
+      <tr><td class="mono"><a href="#{{ q.rid }}">{{ q.rid }}</a>{% if q.doc_id %} <span class="muted">{{ q.doc_id }}</span>{% endif %}</td>
+        {% for c in ind_codes %}<td class="c">{{ status(cmap.get(c, "na")) }}</td>{% endfor %}
+        <td>{% for f in r.findings_for(q.rid) %}<a href="#{{ f.fid }}">{{ f.fid }}</a> {% endfor %}</td></tr>
+      {% endfor %}
+    </table>
+    {% for q in r.requirements %}
+    <div class="req" id="{{ q.rid }}">
+      <h3>{{ q.rid }}{% if q.doc_id %} · {{ q.doc_id }}{% endif %} <span class="muted">· {{ q.kind }} · {{ q.location.human() }}</span></h3>
+      <blockquote>«{{ q.quote|trunc(400) }}» <span class="muted">— {{ q.location.section }}</span></blockquote>
+      {% set a = r.assessments.get(q.rid) %}
+      {% if a and a.characteristics %}
+      <div class="chars">{% for c in a.characteristics %}<span class="chip {{ c.status }}" title="{{ c.code|crit_name }}">{{ c.code }} {{ status(c.status) }}</span>{% endfor %}</div>
+      {% endif %}
+      {% set fs = r.findings_for(q.rid) %}
+      {% for f in fs %}{{ finding(f) }}{% else %}<p class="muted">Нарушений по характеристикам п. 5.2.5 не выявлено.</p>{% endfor %}
+      {% set sfs = r.set_findings|selectattr("rids", "contains", q.rid)|list %}
+      {% if sfs %}<p class="muted">Также затрагивается нарушениями набора: {% for f in sfs %}<a href="#{{ f.fid }}">{{ f.fid }}</a> {% endfor %}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+
+  <section id="set">
+    <h2>4. Проверка всего набора требований</h2>
+    <table>
+      <tr><th>Характеристика</th><th>Источник</th><th class="c">Оценка</th><th>Вывод</th></tr>
+      {% for c in r.set_characteristics %}
+      <tr><td>{{ c.code }} «{{ c.code|crit_name }}»</td><td class="muted">{{ c.code|crit_ref }}</td><td class="c">{{ status(c.status) }}</td><td>{{ c.summary }}</td></tr>
+      {% endfor %}
+    </table>
+    <h3>4.1. Нарушения уровня набора</h3>
+    {% for f in r.set_findings %}{{ finding(f) }}{% else %}<p class="muted">Не выявлено.</p>{% endfor %}
+    {% if r.coverage %}
+    <h3>4.2. Покрытие требований критериями приёмки</h3>
+    <table>
+      <tr><th>Требование</th><th>Покрыто</th><th>Статус</th><th>Что не покрыто</th></tr>
+      {% for c in r.coverage %}
+      <tr><td class="mono">{{ c.rid }}</td><td>{{ c.covered_by|join(", ") or "—" }}</td><td>{{ {"covered": "✓ покрыто", "partial": "◐ частично", "none": "✗ нет"}[c.status] }}</td><td>{{ c.comment }}</td></tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  </section>
+
+  <section id="summary">
+    <h2>5. Сводка</h2>
+    <p>Требований: <b>{{ r.requirements|length }}</b>; без нарушений: <b>{{ clean|length }}</b>. Подтверждённых нарушений: <b>{{ r.findings|length }}</b> — критичных {{ sev.critical or 0 }}, существенных {{ sev.major or 0 }}, незначительных {{ sev.minor or 0 }}. Отклонено верификатором: {{ r.rejected|length }}.</p>
+    <table>
+      <tr><th>Категория</th><th class="c">Критичные</th><th class="c">Существенные</th></tr>
+      {% for name, c in categories %}<tr><td>{{ name }}</td><td class="c">{{ c.critical }}</td><td class="c">{{ c.major }}</td></tr>{% endfor %}
+    </table>
+    <h3>Критичные дефекты</h3>
+    {% if critical %}
+    <table>
+      <tr><th>№</th><th>Категория</th><th>Суть</th><th>Место</th><th>Требования</th></tr>
+      {% for f in critical %}<tr><td class="mono"><a href="#{{ f.fid }}">{{ f.fid }}</a></td><td>{{ f|category }}</td><td>{{ f.title }}</td><td>{{ f.primary_location.human() if f.primary_location else "—" }}</td><td>{{ f.rids|join(", ") or "набор" }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">Не выявлено.</p>{% endif %}
+  </section>
+
+  <section id="verdict">
+    <h2>6. Итог</h2>
+    <div class="verdict-box">
+      <div>Начинать разработку: <span class="pill {{ r.verdict.dev_ready }}">{{ r.verdict.dev_ready|ready }}</span></div>
+      <div>Начинать тестирование: <span class="pill {{ r.verdict.test_ready }}">{{ r.verdict.test_ready|ready }}</span></div>
+    </div>
+    <p>{{ r.verdict.summary }}</p>
+    <h3>Что исправить в первую очередь</h3>
+    <ol class="prio">{% for item in r.verdict.priorities %}<li>{{ item.action }}{% if item.fids %} <span class="muted">({% for x in item.fids %}<a href="#{{ x }}">{{ x }}</a>{{ ", " if not loop.last }}{% endfor %})</span>{% endif %}</li>{% endfor %}</ol>
+    {% if r.verdict.key_risks %}<h3>Риски, если начать без исправлений</h3><ul>{% for x in r.verdict.key_risks %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+
+  <section id="appendix">
+    <h2>Приложения</h2>
+    <h3>А. Отклонённые верификатором находки</h3>
+    {% if r.rejected %}
+    <table><tr><th>№</th><th>Критерий</th><th>Суть</th><th>Причина</th></tr>
+      {% for f in r.rejected %}<tr><td class="mono">{{ f.fid }}</td><td>{{ f.criterion }}</td><td>{{ f.title }}</td><td>{{ f.verifier_note }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">Нет.</p>{% endif %}
+    <h3>Б. Журнал прогона</h3>
+    <table><tr><th>Этап</th><th>Модель</th><th class="c">Вызовов</th><th class="c">Кэш</th><th class="c">Токены</th><th class="c">Стоимость</th><th class="c">Время, с</th></tr>
+      {% for s in p.stages %}<tr><td>{{ s.name }}</td><td class="mono">{{ s.model }}</td><td class="c">{{ s.calls }}</td><td class="c">{{ s.cached_calls }}</td><td class="c">{{ s.input_tokens }} / {{ s.output_tokens }}</td><td class="c">{{ s.cost_usd|money }}</td><td class="c">{{ "%.1f"|format(s.seconds) }}</td></tr>{% endfor %}
+    </table>
+    {% if r.warnings %}<h3>Предупреждения</h3><ul>{% for w in r.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+    {% if show_source %}
+    <h3>В. Текст документа с номерами строк</h3>
+    <pre class="src">{% for ln in r.source_lines %}{{ "%4d"|format(loop.index) }}| {{ ln }}
+{% endfor %}</pre>
+    {% endif %}
+  </section>
+  <footer>Сформировано автоматически агентом {{ p.agent_name }} {{ p.agent_version }} ({{ p.agent_commit }}) · {{ p.run_finished }}</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specula — проверка требований</title>
+<style>
+  :root { --navy:#0f2a47; --navy2:#16385e; --ink:#14202e; --muted:#6a7b8e; --line:#e2e8f0; --bg:#f4f6fa;
+          --accent:#e0902a; --ok:#2e7d32; --crit:#c62828; --major:#d9822b; --minor:#b59a10; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:linear-gradient(120deg,var(--navy),var(--navy2)); color:#fff; padding:22px 32px; display:flex; align-items:center; gap:18px; }
+  .logo { width:38px; height:38px; border-radius:10px; background:var(--accent); display:grid; place-items:center; font-weight:800; color:var(--navy); font-size:20px; }
+  header h1 { font-size:20px; margin:0; letter-spacing:.02em; }
+  header p { margin:2px 0 0; opacity:.75; font-size:13px; }
+  header .cfg { margin-left:auto; font-size:12px; background:rgba(255,255,255,.1); padding:6px 12px; border-radius:999px; }
+  main { display:grid; grid-template-columns:380px 1fr; gap:22px; padding:22px 32px; max-width:1500px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; }
+  .card h2 { font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 12px; }
+  .drop { border:2px dashed #c4cfdc; border-radius:12px; padding:26px 14px; text-align:center; cursor:pointer; transition:.15s; }
+  .drop.hover { border-color:var(--accent); background:#fff8ef; }
+  .drop b { color:var(--navy); }
+  .drop small { display:block; color:var(--muted); margin-top:6px; }
+  .row { display:flex; gap:8px; margin-top:12px; }
+  button { font:inherit; border:0; border-radius:10px; padding:10px 14px; cursor:pointer; font-weight:600; }
+  .primary { background:var(--navy); color:#fff; flex:1; }
+  .primary:disabled { opacity:.45; cursor:default; }
+  .ghost { background:#eef2f7; color:var(--navy); }
+  label.toggle { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); margin-top:12px; }
+  .stages { list-style:none; margin:0; padding:0; }
+  .stages li { display:grid; grid-template-columns:22px 1fr; gap:10px; padding:9px 0; border-bottom:1px solid #f0f3f7; font-size:14px; }
+  .stages li:last-child { border:0; }
+  .dot { width:18px; height:18px; border-radius:50%; border:2px solid #cfd8e3; margin-top:1px; }
+  li.active .dot { border-color:var(--accent); border-top-color:transparent; animation:spin .8s linear infinite; }
+  li.done .dot { background:var(--ok); border-color:var(--ok); }
+  li.error .dot { background:var(--crit); border-color:var(--crit); }
+  .stages .msg { color:var(--muted); font-size:12px; margin-top:2px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .result { margin-top:14px; display:none; }
+  .verdict { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+  .verdict div { border-radius:10px; padding:10px; font-size:13px; }
+  .no { background:#fdecea; color:var(--crit); } .conditional { background:#fff4e5; color:#9a5b00; } .yes { background:#e8f5e9; color:var(--ok); }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
+  .kpis div { background:#f4f6fa; border-radius:8px; padding:8px; text-align:center; font-size:11px; color:var(--muted); }
+  .kpis b { display:block; font-size:18px; color:var(--ink); }
+  .downloads a { display:inline-block; margin:4px 6px 0 0; padding:6px 10px; border-radius:8px; background:#eef2f7; color:var(--navy); text-decoration:none; font-size:13px; font-weight:600; }
+  .view { min-height:78vh; display:flex; flex-direction:column; }
+  .view iframe { flex:1; border:0; border-radius:12px; background:#fff; min-height:78vh; }
+  .placeholder { flex:1; display:grid; place-items:center; color:var(--muted); text-align:center; padding:40px; }
+  .placeholder h3 { color:var(--navy); font-size:22px; margin:0 0 8px; }
+  .feed { display:flex; flex-wrap:wrap; gap:6px; margin-top:16px; max-width:760px; justify-content:center; }
+  .chip { background:#fff; border:1px solid var(--line); border-radius:999px; padding:4px 10px; font-size:12px; animation:pop .25s ease; }
+  .chip b { color:var(--navy); }
+  @keyframes pop { from { transform:scale(.85); opacity:0; } }
+  .err { color:var(--crit); font-size:13px; margin-top:10px; white-space:pre-wrap; }
+  @media (max-width:1000px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">S</div>
+  <div><h1>Specula</h1><p>ИИ-агент статической проверки требований · ISO/IEC/IEEE 29148 · IEEE 830</p></div>
+  <div class="cfg" id="cfg">…</div>
+</header>
+<main>
+  <div>
+    <div class="card">
+      <h2>Документ</h2>
+      <div class="drop" id="drop"><b>Перетащите файл сюда</b> или нажмите, чтобы выбрать<small>PDF, DOCX, MD, TXT, HTML · до 20 МБ</small></div>
+      <input type="file" id="file" hidden accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm">
+      <div class="row">
+        <button class="primary" id="go" disabled>Проверить</button>
+        <button class="ghost" id="sample">Кейс хакатона</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="offline"> Офлайн: только правила, без LLM</label>
+      <div class="err" id="err"></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Ход проверки</h2>
+      <ul class="stages" id="stages"></ul>
+      <div class="result" id="result">
+        <div class="verdict" id="verdict"></div>
+        <div class="kpis" id="kpis"></div>
+        <div class="downloads" id="downloads"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card view" id="view">
+    <div class="placeholder" id="placeholder">
+      <div>
+        <h3>Загрузите документ требований</h3>
+        <div>Агент нарежет его на требования, проверит каждое и набор целиком,<br>отсеет ложные находки и сформирует отчёт со ссылками на строки документа.</div>
+        <div class="feed" id="feed"></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+const STAGES = {load:"Чтение документа", lint:"Детерминированные проверки", extract:"Нарезка требований",
+  assess:"Проверка каждого требования", set:"Проверка набора", verify:"Верификация находок", synth:"Итог и приоритеты", result:"Отчёт"};
+const READY = {no:"Нет", conditional:"С оговорками", yes:"Да"};
+const $ = id => document.getElementById(id);
+let picked = null;
+
+fetch("/api/config").then(r => r.json()).then(c => {
+  $("cfg").textContent = c.llm ? `${c.provider}: ${c.deep}` : "LLM не настроен — доступен офлайн-режим";
+  if (!c.llm) $("offline").checked = true;
+  $("sample").hidden = !c.sample;
+});
+
+function renderStages(state = {}) {
+  $("stages").innerHTML = Object.entries(STAGES).map(([k, t]) =>
+    `<li class="${state[k]?.status || ""}" id="st-${k}"><span class="dot"></span><div>${t}<div class="msg">${state[k]?.msg || ""}</div></div></li>`).join("");
+}
+renderStages();
+
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+$("file").onchange = e => pick(e.target.files[0]);
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("hover"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("hover"); }));
+drop.addEventListener("drop", e => pick(e.dataTransfer.files[0]));
+function pick(f) { if (!f) return; picked = f; drop.innerHTML = `<b>${f.name}</b><small>${(f.size/1024).toFixed(1)} КБ · нажмите, чтобы заменить</small>`; $("go").disabled = false; }
+
+$("go").onclick = () => start(false);
+$("sample").onclick = () => start(true);
+
+async function start(sample) {
+  $("err").textContent = ""; $("result").style.display = "none"; $("feed").innerHTML = "";
+  $("view").querySelector("iframe")?.remove(); $("placeholder").style.display = "grid";
+  const fd = new FormData();
+  if (sample) fd.append("sample", "true"); else fd.append("file", picked);
+  fd.append("offline", $("offline").checked ? "true" : "false");
+  $("go").disabled = true; $("sample").disabled = true;
+  const res = await fetch("/api/runs", {method: "POST", body: fd});
+  if (!res.ok) { $("err").textContent = (await res.json()).detail || "Ошибка запуска"; $("go").disabled = !picked; $("sample").disabled = false; return; }
+  const {id} = await res.json();
+  const state = {}; renderStages(state);
+  const es = new EventSource(`/api/runs/${id}/events`);
+  es.onmessage = m => {
+    const ev = JSON.parse(m.data);
+    const s = state[ev.stage] ||= {};
+    if (ev.status === "start") s.status = "active";
+    if (ev.status === "progress") s.msg = ev.message;
+    if (ev.status === "done") { s.status = "done"; s.msg = ev.message || ""; }
+    if (ev.status === "error") { s.status = "error"; $("err").textContent = ev.message; }
+    if (ev.requirements) $("feed").innerHTML = ev.requirements.map(r => `<span class="chip"><b>${r.rid}</b> ${esc(r.doc_id || "")} ${esc(r.statement).slice(0, 48)}</span>`).join("");
+    if (ev.stage === "result") {
+      es.close(); $("go").disabled = !picked; $("sample").disabled = false;
+      if (ev.status === "done") showResult(id, ev);
+    }
+    renderStages(state);
+  };
+  es.onerror = () => { es.close(); $("go").disabled = !picked; $("sample").disabled = false; };
+}
+
+function showResult(id, ev) {
+  const s = ev.summary;
+  $("verdict").innerHTML = `<div class="${s.dev_ready}">Разработка: <b>${READY[s.dev_ready]}</b></div><div class="${s.test_ready}">Тестирование: <b>${READY[s.test_ready]}</b></div>`;
+  $("kpis").innerHTML = `<div><b>${s.requirements}</b>требований</div><div><b>${s.critical}</b>критичных</div><div><b>${s.major}</b>существенных</div><div><b>${s.minor}</b>незначит.</div>`;
+  $("downloads").innerHTML = ev.files.map(f => `<a href="/api/runs/${id}/report.${f}" target="_blank">${f.toUpperCase()}</a>`).join("")
+    + (s.cost != null ? `<span style="font-size:12px;color:var(--muted)"> · ${s.calls} вызовов LLM · $${s.cost.toFixed(2)}</span>` : "");
+  $("result").style.display = "block";
+  $("placeholder").style.display = "none";
+  const fr = document.createElement("iframe"); fr.src = `/api/runs/${id}/report.html`; $("view").appendChild(fr);
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+</script>
+</body>
+</html>

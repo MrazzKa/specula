@@ -1,0 +1,220 @@
+{% macro finding(f, level="####") %}
+{{ level }} {{ f.fid }} {{ f.severity|sev_icon }} {{ f.severity|sev }} — {{ f.title }}
+
+*Критерий:* {{ f.criterion }} «{{ f.criterion|crit_name }}» ({{ f.criterion|crit_ref }}){% if f.rids %} · *Требования:* {{ f.rids|join(", ") }}{% endif %} · *Источник:* {{ "правило линтера" if f.origin == "rules" else "анализ LLM" }}
+
+{% for q in f.quotes %}
+- **Где:** {{ q.location.human() }}{% if q.location.section != "—" %} ({{ q.location.section }}){% endif %} — «{{ q.text|trunc(240) }}»{% if q.score < 95 %} *(совпадение с текстом {{ q.score|round|int }}%)*{% endif %}
+
+{% endfor %}
+- **Проблема:** {{ f.problem }}
+- **Как исправить:** {{ f.fix }}
+{% if f.verifier_note %}
+- *Примечание верификатора:* {{ f.verifier_note }}
+{% endif %}
+
+{% endmacro %}
+# Отчёт о проверке требований: «{{ p.document_title }}»
+
+> **Итог:** разработка — {{ r.verdict.dev_ready|ready_icon }} {{ r.verdict.dev_ready|ready }}; тестирование — {{ r.verdict.test_ready|ready_icon }} {{ r.verdict.test_ready|ready }}.
+> Требований: **{{ r.requirements|length }}**, подтверждённых нарушений: **{{ r.findings|length }}** (🔴 {{ sev.critical or 0 }} · 🟠 {{ sev.major or 0 }} · 🟡 {{ sev.minor or 0 }}).
+> Отчёт сформирован автоматически агентом {{ p.agent_name }} {{ p.agent_version }} ({{ p.agent_commit }}) — без ручных правок.
+
+## 1. Паспорт прогона
+
+| Параметр | Значение |
+| :--- | :--- |
+| Документ | {{ p.document_title|cell }} |
+| Входной файл | `{{ p.document_file }}` ({{ p.document_format }}), SHA-256 `{{ p.document_sha256[:16] }}…` |
+| Дата и время прогона | {{ p.run_started }} — {{ p.run_finished }} ({{ p.duration_s }} с) |
+| Режим | {{ "LLM + детерминированные правила" if p.mode == "llm" else "офлайн: только детерминированные правила (без LLM)" }} |
+| Провайдер LLM | {{ p.provider }} |
+{% for stage, model in p.models.items() %}
+| Модель: {{ stage }} | `{{ model }}` |
+{% endfor %}
+| Версия агента | {{ p.agent_name }} {{ p.agent_version }}, коммит `{{ p.agent_commit }}` |
+| Обращений к LLM | {{ p.total_calls - 0 }}{% set cached = p.stages|sum(attribute="cached_calls") %}{% if cached %} (из кэша: {{ cached }}){% endif %} |
+| Токены (вход / выход) | {{ "{:,}".format(p.total_tokens[0]).replace(",", " ") }} / {{ "{:,}".format(p.total_tokens[1]).replace(",", " ") }} |
+| Стоимость прогона | {{ p.total_cost|money }} |
+| Критерии | ISO/IEC/IEEE 29148:2018 п. 5.2.5 (требование), 5.2.6 (набор), 5.2.7 (язык); IEEE Std 830-1998 п. 4.3 |
+
+**Как работает агент.** Документ приводится к тексту с номерами строк и разбивается на структурные блоки. Линтер проверяет его детерминированными правилами (нечёткие слова, заглушки, единицы, HTTP-семантика, трассировка). Модель нарезает документ на требования, проверяет каждое по 9 характеристикам ISO 29148 п. 5.2.5, затем проверяет набор целиком (три прохода: согласованность, полнота, структура). Независимый проход-рецензент удаляет ложные находки и дубликаты. **Каждая цитата в отчёте найдена в исходном тексте автоматически**: находки, чьи цитаты не нашлись в документе, в отчёт не попадают.
+
+## 2. Как агент нарезал требования
+
+Всего выделено **{{ r.requirements|length }}** требований. Если в документе у требования нет номера, агент присваивает свой идентификатор (REQ-xx) и сохраняет цитату.
+
+| ID в отчёте | ID в документе | Место | Вид | Краткая формулировка | Цитата из документа |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+{% for q in r.requirements %}
+| {{ q.rid }} | {{ (q.doc_id or "— (нет номера)")|cell }} | {{ q.location.human() }} | {{ q.kind }} | {{ q.statement|cell }} | «{{ q.quote|trunc(150)|cell }}» |
+{% endfor %}
+
+## 3. Проверка каждого требования
+
+Обозначения: ✅ — характеристика выполняется, ❌ — нарушена (см. номер нарушения), «—» — неприменимо. Коды: {% for c in ind_codes %}{{ c }} — {{ c|crit_name }}{{ ", " if not loop.last else "." }}{% endfor %}
+
+
+| Требование | {% for c in ind_codes %}{{ c }} | {% endfor %}Нарушения |
+| :--- | {% for c in ind_codes %}:-: | {% endfor %}:--- |
+{% for q in r.requirements %}
+{% set a = r.assessments.get(q.rid) %}
+{% set cmap = {} %}
+{% if a %}{% for c in a.characteristics %}{% set _ = cmap.update({c.code: c.status}) %}{% endfor %}{% endif %}
+{% set fs = r.findings_for(q.rid) %}
+| {{ q.rid }}{% if q.doc_id %} ({{ q.doc_id|cell }}){% endif %} | {% for c in ind_codes %}{{ cmap.get(c, "na")|status_icon }} | {% endfor %}{% if fs %}{% for f in fs %}{{ f.fid }}{{ f.severity|sev_icon }}{{ " " if not loop.last }}{% endfor %}{% else %}нет{% endif %} |
+{% endfor %}
+
+{% for q in r.requirements %}
+{% set fs = r.findings_for(q.rid) %}
+{% set sfs = r.set_findings|selectattr("rids", "contains", q.rid)|list %}
+### {{ q.rid }}{% if q.doc_id %} · {{ q.doc_id }}{% endif %} · {{ q.kind }}
+
+> «{{ q.quote|trunc(400) }}» — {{ q.location.human() }}, {{ q.location.section }}
+
+{% set a = r.assessments.get(q.rid) %}
+{% if a and a.characteristics %}
+{% for c in a.characteristics %}{{ c.code }} {{ c.status|status_icon }}{{ " · " if not loop.last }}{% endfor %}
+
+
+{% endif %}
+{% if fs %}
+{% for f in fs %}
+{{ finding(f) }}
+{% endfor %}
+{% else %}
+Нарушений по характеристикам п. 5.2.5 не выявлено.
+
+{% endif %}
+{% if sfs %}
+*Также затрагивается нарушениями уровня набора:* {% for f in sfs %}{{ f.fid }}{{ ", " if not loop.last }}{% endfor %}.
+
+{% endif %}
+{% endfor %}
+## 4. Проверка всего набора требований
+
+| Характеристика | Источник | Оценка | Вывод |
+| :--- | :--- | :-: | :--- |
+{% for c in r.set_characteristics %}
+| {{ c.code }} «{{ c.code|crit_name }}» | {{ c.code|crit_ref }} | {{ c.status|status_icon }} | {{ c.summary|cell }} |
+{% endfor %}
+
+### 4.1. Нарушения уровня набора
+
+{% if r.set_findings %}
+{% for f in r.set_findings %}
+{{ finding(f) }}
+{% endfor %}
+{% else %}
+Нарушений уровня набора не выявлено.
+
+{% endif %}
+{% if r.coverage %}
+### 4.2. Покрытие требований критериями приёмки
+
+| Требование | Покрыто критериями | Статус | Что не покрыто |
+| :--- | :--- | :-: | :--- |
+{% for c in r.coverage %}
+| {{ c.rid }} | {{ c.covered_by|join(", ") or "—" }} | {{ {"covered": "✅ покрыто", "partial": "⚠️ частично", "none": "❌ нет"}[c.status] }} | {{ c.comment|cell }} |
+{% endfor %}
+
+{% endif %}
+## 5. Сводка
+
+- Требований: **{{ r.requirements|length }}** ({% for k, n in by_kind %}{{ k }} — {{ n }}{{ ", " if not loop.last }}{% endfor %}).
+- Требований без нарушений: **{{ clean|length }}**{% if clean %} ({{ clean|map(attribute="rid")|join(", ") }}){% endif %}.
+- Подтверждённых нарушений: **{{ r.findings|length }}** — 🔴 критичных {{ sev.critical or 0 }}, 🟠 существенных {{ sev.major or 0 }}, 🟡 незначительных {{ sev.minor or 0 }}; по отдельным требованиям — {{ r.findings|selectattr("scope", "equalto", "requirement")|list|length }}, по набору — {{ r.set_findings|length }}.
+- Отклонено верификатором как ложные или дубликаты: {{ r.rejected|length }} (см. приложение А).
+
+| Критерий | Нарушений |
+| :--- | :-: |
+{% for code, n in by_crit %}
+| {{ code }} «{{ code|crit_name }}» | {{ n }} |
+{% endfor %}
+
+### Критичные и существенные дефекты по категориям
+
+| Категория | 🔴 Критичные | 🟠 Существенные |
+| :--- | :-: | :-: |
+{% for name, c in categories %}
+| {{ name }} | {{ c.critical }} | {{ c.major }} |
+{% endfor %}
+
+### Список критичных дефектов
+
+{% if critical %}
+| № | Категория | Суть | Место | Требования |
+| :--- | :--- | :--- | :--- | :--- |
+{% for f in critical %}
+| {{ f.fid }} | {{ f|category }} | {{ f.title|cell }} | {{ f.primary_location.human() if f.primary_location else "—" }} | {{ f.rids|join(", ") or "набор" }} |
+{% endfor %}
+{% else %}
+Критичных дефектов не выявлено.
+{% endif %}
+
+## 6. Итог
+
+| Вопрос | Ответ |
+| :--- | :--- |
+| Можно ли начинать разработку по документу? | {{ r.verdict.dev_ready|ready_icon }} **{{ r.verdict.dev_ready|ready }}** |
+| Можно ли начинать тестирование (проектирование тестов)? | {{ r.verdict.test_ready|ready_icon }} **{{ r.verdict.test_ready|ready }}** |
+
+{{ r.verdict.summary }}
+
+### Что исправить в первую очередь
+
+{% for item in r.verdict.priorities %}
+{{ item.order }}. {{ item.action }}{{ (" (" ~ item.fids|join(", ") ~ ")") if item.fids else "" }}
+
+{% endfor %}
+{% if r.verdict.key_risks %}
+### Риски, если начать без исправлений
+
+{% for risk in r.verdict.key_risks %}
+- {{ risk }}
+{% endfor %}
+
+{% endif %}
+---
+
+## Приложение А. Находки, отклонённые верификатором
+
+{% if r.rejected %}
+Показаны для прозрачности: в сводку и итог не входят.
+
+| № | Критерий | Суть | Причина отклонения |
+| :--- | :--- | :--- | :--- |
+{% for f in r.rejected %}
+| {{ f.fid }} | {{ f.criterion }} | {{ f.title|cell }} | {{ f.verifier_note|cell }} |
+{% endfor %}
+{% else %}
+Нет.
+{% endif %}
+
+## Приложение Б. Журнал прогона
+
+| Этап | Модель | Вызовов | Из кэша | Токены вход/выход | Стоимость | Время, с |
+| :--- | :--- | :-: | :-: | :-: | :-: | :-: |
+{% for s in p.stages %}
+| {{ s.name }} | `{{ s.model }}` | {{ s.calls }} | {{ s.cached_calls }} | {{ s.input_tokens }} / {{ s.output_tokens }} | {{ s.cost_usd|money }} | {{ "%.1f"|format(s.seconds) }} |
+{% endfor %}
+
+{% if r.warnings %}
+**Предупреждения прогона:**
+
+{% for w in r.warnings %}
+- {{ w }}
+{% endfor %}
+{% endif %}
+{% if show_source %}
+
+## Приложение В. Текст документа с номерами строк
+
+Номера строк в отчёте указывают на этот текст (извлечён из {{ p.document_format }}).
+
+```text
+{% for ln in r.source_lines %}
+{{ "%4d"|format(loop.index) }}| {{ ln }}
+{% endfor %}
+```
+{% endif %}

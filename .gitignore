@@ -1,0 +1,27 @@
+# секреты
+.env
+.env.*
+!.env.example
+
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# рабочие каталоги агента
+.specula_cache/
+.specula_runs/
+
+# IDE / OS
+.vscode/
+.idea/
+.zed/
+*.swp
+.DS_Store
+Thumbs.db
