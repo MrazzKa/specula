@@ -144,6 +144,19 @@ class Verdict(BaseModel):
     summary: str
     priorities: list[PriorityItem] = Field(default_factory=list)
     key_risks: list[str] = Field(default_factory=list)
+    questions: list[ClarifyingQuestion] = Field(default_factory=list)
+
+
+class ClarifyingQuestion(BaseModel):
+    addressee: str = Field(
+        description="Кому адресован вопрос: бизнес-заказчик | аналитик | архитектор/разработка | тестирование | безопасность"
+    )
+    question: str = Field(description="Конкретный вопрос автору ТЗ, на который можно ответить одной фразой или числом.")
+    why: str = Field(description="Почему без ответа нельзя начать разработку или тесты (1 предложение).")
+    options: list[str] = Field(
+        default_factory=list, description="2–3 варианта ответа, которые агент считает разумными (если применимо)."
+    )
+    fids: list[str] = Field(default_factory=list, description="Связанные нарушения D-xxx.")
 
 
 class PriorityItem(BaseModel):
@@ -314,3 +327,6 @@ class LLMVerdict(BaseModel):
     summary: str = Field(description="Итоговый вывод в 3–5 предложениях со ссылками на D-xxx и REQ-xx.")
     priorities: list[PriorityItem] = Field(description="Что исправить в первую очередь: 5–8 пунктов по убыванию важности.")
     key_risks: list[str] = Field(description="3–5 главных рисков, если начать разработку без исправлений.")
+    questions: list[ClarifyingQuestion] = Field(
+        description="8–15 уточняющих вопросов к автору ТЗ, без ответа на которые нельзя однозначно реализовать и протестировать требования."
+    )

@@ -497,6 +497,9 @@ class Pipeline:
                         for i, p in enumerate(sorted(out.priorities, key=lambda p: p.order), 1)
                     ],
                     key_risks=out.key_risks,
+                    questions=[
+                        q.model_copy(update={"fids": [x for x in q.fids if x in valid]}) for q in out.questions
+                    ],
                 )
             except LLMError as e:
                 self.warn(f"Итог моделью не сформирован ({e}) — использован детерминированный итог.")

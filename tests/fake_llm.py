@@ -123,6 +123,10 @@ def _verdict(prompt: str) -> dict:
         "summary": "Тестовый итог.",
         "priorities": [{"order": 1, "action": "Исправить противоречие", "fids": fids[:2] + ["D-999"]}],
         "key_risks": ["Риск"],
+        "questions": [
+            {"addressee": "бизнес-заказчик", "question": "К какому месяцу относить покупку?", "why": "Противоречие.",
+             "options": ["по дате покупки", "по дате проведения"], "fids": fids[:1] + ["D-999"]}
+        ],
     }
 
 

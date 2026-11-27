@@ -108,7 +108,7 @@
 
   <nav class="toc">
     <a href="#passport">1. Паспорт</a><a href="#slicing">2. Нарезка</a><a href="#each">3. Каждое требование</a>
-    <a href="#set">4. Набор</a><a href="#summary">5. Сводка</a><a href="#verdict">6. Итог</a><a href="#appendix">Приложения</a>
+    <a href="#set">4. Набор</a><a href="#summary">5. Сводка</a><a href="#verdict">6. Итог</a><a href="#questions">7. Вопросы к автору</a><a href="#appendix">Приложения</a>
   </nav>
 
   <section id="passport">
@@ -215,6 +215,19 @@
     <h3>Что исправить в первую очередь</h3>
     <ol class="prio">{% for item in r.verdict.priorities %}<li>{{ item.action }}{% if item.fids %} <span class="muted">({% for x in item.fids %}<a href="#{{ x }}">{{ x }}</a>{{ ", " if not loop.last }}{% endfor %})</span>{% endif %}</li>{% endfor %}</ol>
     {% if r.verdict.key_risks %}<h3>Риски, если начать без исправлений</h3><ul>{% for x in r.verdict.key_risks %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+
+  <section id="questions">
+    <h2>7. Уточняющие вопросы к автору ТЗ</h2>
+    {% if r.verdict.questions %}
+    <p class="muted">Вопросы, без ответа на которые требования нельзя однозначно реализовать и протестировать.</p>
+    <table>
+      <tr><th style="width:4%">№</th><th style="width:13%">Кому</th><th style="width:30%">Вопрос</th><th style="width:22%">Почему важно</th><th style="width:21%">Варианты ответа</th><th style="width:10%">Нарушения</th></tr>
+      {% for q in r.verdict.questions %}
+      <tr><td>{{ loop.index }}</td><td>{{ q.addressee }}</td><td><b>{{ q.question }}</b></td><td>{{ q.why }}</td><td>{% for o in q.options %}• {{ o }}<br>{% endfor %}</td><td>{% for x in q.fids %}<a href="#{{ x }}">{{ x }}</a> {% endfor %}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">Формируются на LLM-этапе (в офлайн-режиме недоступны).</p>{% endif %}
   </section>
 
   <section id="appendix">

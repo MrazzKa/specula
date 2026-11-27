@@ -89,6 +89,8 @@ async def test_llm_pipeline_with_fake_model():
     if report.count("critical"):
         assert report.verdict.dev_ready == "no"
     assert all(x.startswith("D-") and x != "D-999" for p in report.verdict.priorities for x in p.fids)
+    assert report.verdict.questions and all(x != "D-999" for q in report.verdict.questions for x in q.fids)
+    assert "## 7. Уточняющие вопросы к автору ТЗ" in render_markdown(report)
     # характеристики сведены с находками
     for r in report.requirements:
         a = report.assessments[r.rid]

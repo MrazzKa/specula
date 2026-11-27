@@ -17,7 +17,8 @@
 # Отчёт о проверке требований: «{{ p.document_title }}»
 
 > **Итог:** разработка — {{ r.verdict.dev_ready|ready_icon }} {{ r.verdict.dev_ready|ready }}; тестирование — {{ r.verdict.test_ready|ready_icon }} {{ r.verdict.test_ready|ready }}.
-> Требований: **{{ r.requirements|length }}**, подтверждённых нарушений: **{{ r.findings|length }}** (🔴 {{ sev.critical or 0 }} · 🟠 {{ sev.major or 0 }} · 🟡 {{ sev.minor or 0 }}).
+> Требований: **{{ r.requirements|length }}**, подтверждённых нарушений: **{{ r.findings|length }}** (🔴 {{ sev.critical or 0 }} · 🟠 {{ sev.major or 0 }} · 🟡 {{ sev.minor or 0 }}).{{ (" Уточняющих вопросов к автору: **" ~ r.verdict.questions|length ~ "** (раздел 7).") if r.verdict.questions else "" }}
+
 > Отчёт сформирован автоматически агентом {{ p.agent_name }} {{ p.agent_version }} ({{ p.agent_commit }}) — без ручных правок.
 
 ## 1. Паспорт прогона
@@ -175,6 +176,20 @@
 {% endfor %}
 
 {% endif %}
+## 7. Уточняющие вопросы к автору ТЗ
+
+{% if r.verdict.questions %}
+Агент сформулировал вопросы, без ответа на которые требования нельзя однозначно реализовать и протестировать. Ответы стоит внести в документ до старта разработки.
+
+| № | Кому | Вопрос | Почему важно | Варианты ответа | Нарушения |
+| :-: | :--- | :--- | :--- | :--- | :--- |
+{% for q in r.verdict.questions %}
+| {{ loop.index }} | {{ q.addressee|cell }} | {{ q.question|cell }} | {{ q.why|cell }} | {{ (q.options|join("; ") or "—")|cell }} | {{ q.fids|join(", ") or "—" }} |
+{% endfor %}
+{% else %}
+Вопросы формируются на LLM-этапе итога (в офлайн-режиме не формируются). Ориентируйтесь на поле «Как исправить» в нарушениях выше.
+{% endif %}
+
 ---
 
 ## Приложение А. Находки, отклонённые верификатором
